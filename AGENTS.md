@@ -134,7 +134,9 @@
 | 后端服务 | — | 127.0.0.1:**8080** | `cd backend && mvn spring-boot:run` |
 | 前端开发服务 | — | **localhost:5173** | `cd frontend && npm run dev`；Vite 只监听 IPv6 localhost，`127.0.0.1:5173` 连不上 |
 
-- 启停：`scripts\start-env.cmd` / `scripts\status-env.cmd` / `scripts\stop-env.cmd`（MySQL 与 MinIO 不是 Windows 服务，**重启电脑后要重新执行 start**）。
+- 启停：`scripts\start-env.cmd` / `scripts\status-env.cmd` / `scripts\stop-env.cmd`——**本机自用的 Windows 脚本，
+  不在仓库里**（`.gitignore` 排除了 `scripts/*.cmd`，因为里面写死了本机安装路径）；MySQL 与 MinIO 不是
+  Windows 服务，**重启电脑后要重新执行 start**。仓库里 `scripts/` 只放跨平台的 `init-local-data.sql`。
 - 连接凭据写在 **`.env.local`**（已 gitignore，不提交）；脚本 `.cmd` 本身不含密码。
 - MySQL 8 客户端封装：`mysql8` / `mysqldump8` / `mysqladmin8`（在 PATH 上）。
 
@@ -166,9 +168,9 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 │   ├── 页面清单.md                   # 页面清单与线上对照记录（R4 的产物）
 │   └── 待办清单.md                   # 未完成项 / 待对照项 / 已定口径 / 会被问到的现象
 │
-├── scripts/                         # 本地环境脚本（不含任何密码，可安全提交）
-│   ├── start-env.cmd / status-env.cmd / stop-env.cmd
+├── scripts/                         # 只放**跨平台**的东西，保证别的系统也能用
 │   └── init-local-data.sql          # 本地初始化数据：部门、角色、账号、菜单、系统配置
+│                                    # 启停脚本是本机自用的 .cmd，不入库（见第 3 节与 12.3 节）
 │
 ├── backend/                         # Spring Boot 3（Java 21，Maven 坐标 com.twd:doccenter）
 │   ├── pom.xml
@@ -416,8 +418,13 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 
 ## 9. 常用命令
 
+> 下面是**本机（Windows）**的命令：`mysql8` / `mysqldump8` / `mysqladmin8` 是本机对 8.0 客户端的封装，
+> 启停脚本是本机自用的 `.cmd`（不入库）。换到 Linux/macOS 把 `mysql8` 换成 `mysql`、启停换成自己平台的
+> 方式（见 `README.md` 第 2 步）即可，其余命令（`mvn` / `npm` / `curl`）通用。
+
 ```bash
-# ---- 环境启停（MySQL 8 与 MinIO 无服务，需手动/脚本启动）----
+# ---- 环境启停（MySQL 8 与 MinIO 无服务，需手动启动）----
+# 三个 .cmd 是**本机自用**脚本，不入库（见第 3 节）；别的系统用自己的启停方式
 cd C:\Workspace\Personal\LibZY
 scripts\start-env.cmd        # 启动 MySQL 8 + MinIO（已在跑则跳过）并打印状态
 scripts\status-env.cmd       # 查看 3307 / 6380 / 9000 / 9001 四个端口
@@ -541,6 +548,8 @@ frontend/.vite/
 # 临时渲染件与导出件：统一放这些目录并整体忽略，不要按扩展名全局忽略
 tmp/
 .render/
+# 本机自用的启停脚本（Windows 专有 + 写死了本机安装路径），不进仓库
+scripts/*.cmd
 # 例外：前端构建期公开配置（VITE_* 会被内联进产物，本身不含密钥），要靠仓库传递
 !frontend/.env.development
 !frontend/.env.production
@@ -549,6 +558,10 @@ tmp/
 补充（实际执行的 `.gitignore` 比上面这份摘要更细）：除 `application-local.yml` 外还忽略了
 `.env` / `.env.*` / `*.key` / `*.pem` / `.vscode/` 等；`.env.*` 会连前端 `.env.development`、
 `.env.production` 一起忽略，因此对这两个文件单独开了例外。
+
+> **仓库里不要放平台专有的东西**（2026-09-24 确认）：Windows 的 `.cmd`/`.ps1`、写死本机绝对路径的脚本、
+> 只对某一台机器有效的安装说明都归"本机自用"，放仓库外或加进 `.gitignore`。
+> 需要进仓库的脚本一律写成跨平台形式（`.sh` 或直接写命令），文档里也不要出现 `C:\Users\<某人>\...` 这类路径。
 
 ### 12.4 提交与推送习惯
 

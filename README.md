@@ -23,7 +23,7 @@ LibZY/
 ├── backend/                  Spring Boot 3 后端（REST 接口，监听 8080）
 ├── frontend/                 Vue 3 + Vite 前端（开发服务 5173）
 ├── docs/                     部署说明、接口说明、页面清单、待办清单
-├── scripts/                  本地环境启停脚本 + 本地初始化数据（init-local-data.sql）
+├── scripts/                  跨平台的本地初始化数据（init-local-data.sql）
 ├── 企业图文档管理系统/        需求文档、进度表、doc_center.sql（库结构唯一依据）
 └── AGENTS.md                 开发规范与硬规则（**动手前先读**）
 ```
@@ -78,19 +78,20 @@ MINIO_BUCKET=doc-center
 openssl rand -hex 32
 ```
 
-> ⚠️ 脚本 `scripts/start-env.cmd` 里还有 `MYSQL_HOME`、`MINIO_HOME` 两个**绝对路径**（指向作者本机的绿色版安装目录）。
-> 换机器要先把这两行改成自己的 MySQL 8 / MinIO 安装目录，否则脚本拉不起来。
+> ⚠️ 这两个文件都**不进仓库**，新机器上要手动建。另外：启停脚本属本机自用（见第 2 步），
+> 里面通常写死了本机安装路径，换机器时要自己改。
 
 ### 2. 起依赖（MySQL 8 + Redis + MinIO）
 
-```bat
-scripts\start-env.cmd      :: 启动 MySQL 8 + MinIO（已在跑则跳过），最后打印四个端口状态
-scripts\status-env.cmd     :: 只看端口状态
-scripts\stop-env.cmd       :: 停止 MySQL 8 + MinIO
-```
+三者都是标准组件，**按你所在平台用自己习惯的方式启动**：
 
-- MySQL 8 与 MinIO 若按绿色版/免安装方式部署（没注册成服务），**重启电脑后要重新执行 `start-env.cmd`**。
-- Redis 一般装成 Windows 服务、开机自启，脚本不管它。
+- **Linux / macOS**：MySQL 8 与 Redis 用系统包管理器或容器装（例如 docker compose 起 `mysql:8`、`redis`、`minio`），
+  MinIO 用官方二进制或容器；注意 MySQL 必须是 **8.0**（见第 0 步的字符集说明）。
+- **Windows**：MySQL 8 与 MinIO 可以绿色版免安装摆放（不起服务、手动启动），Redis 装成 Windows 服务。
+
+> **本仓库不含任何平台专有的启停脚本。** 开发机上想要一键启停的便利脚本（`.cmd` / `.sh`）请放在仓库外，
+> 或按 `.gitignore` 里 `scripts/*.cmd` 的约定忽略掉——这类脚本里通常写死了本机安装路径，不适合随仓库走。
+> 仓库里 `scripts/` 只放**跨平台**的东西：`init-local-data.sql`（本地初始化数据）。
 
 ### 3. 建库 + 导入结构与初始化数据
 
@@ -109,7 +110,8 @@ mysql8 -h127.0.0.1 -P3307 -uroot -p --default-character-set=utf8mb4 doc_center <
 - 初始化脚本**可重复执行**：主键固定，冲突时只同步基础属性，不会覆盖你改过的密码。
 - 里面创建的账号是 **`admin`**（超管）与 **`zhangsan`**（只授了「系统管理 → 用户管理」的查看权限），
   初始密码都是 `123456`。**这份数据只用于本地开发，生产不要导入。**
-- 如果本机没装 `mysql8` 这类封装，直接用完整路径调用 `mysql.exe`，或把 `mysql8` 换成 `mysql`。
+- 上面的 `mysql8` 是 **Windows 开发机**上对 MySQL 8.0 客户端的封装（在 PATH 上）。别的系统把它换成
+  `mysql`（注意要是 **8.0 的客户端**）；也没装封装的话，用 `mysql` 的完整路径调用即可。
 
 ### 4. 起后端
 
@@ -247,7 +249,7 @@ server {
 | 文件 | 内容 |
 |---|---|
 | `AGENTS.md` | 硬规则、技术栈、状态字典、写入规则、编码与 Git 规范（**改代码前先读**） |
-| `docs/部署说明.md` | 完整环境搭建细节（含本机绿色版安装、凭据位置与踩过的坑） |
+| `docs/部署说明.md` | **开发本机（Windows）**的环境流水账：组件版本与端口、绿色版安装、凭据位置与踩过的坑；换机器照本文第三节自己装依赖即可 |
 | `docs/接口说明.md` | 全部接口、权限口径、业务规则与取数口径 |
 | `docs/页面清单.md` | 页面清单、字段与交互对照记录 |
 | `docs/待办清单.md` | 未完成项、待确认口径、已定口径 |
