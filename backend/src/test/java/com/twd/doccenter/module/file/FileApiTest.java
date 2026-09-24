@@ -327,8 +327,10 @@ class FileApiTest {
         get("/api/files/" + fileId + "/download-url", viewerToken, HttpStatus.FORBIDDEN);
         get("/api/files/upload-policy", viewerToken, HttpStatus.FORBIDDEN);
 
-        // 文件查询要的 doc:document:view 该账号有
-        JsonNode detail = get("/api/files/" + fileId, viewerToken, HttpStatus.OK).path("data");
+        // 文件还没关联到版本时也没有文档可判，这时只允许上传人自己取（超管放行）：
+        // 该账号有 doc:document:view，但这不是他上传的，所以查详情同样 403
+        get("/api/files/" + fileId, viewerToken, HttpStatus.FORBIDDEN);
+        JsonNode detail = get("/api/files/" + fileId, operatorToken, HttpStatus.OK).path("data");
         assertThat(detail.path("id").asLong()).isEqualTo(fileId);
     }
 

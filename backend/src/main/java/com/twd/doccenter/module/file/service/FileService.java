@@ -43,6 +43,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -64,7 +65,9 @@ import java.util.function.Function;
  *       {@code doc:document:preview}、查看 {@code doc:document:view}、上传任一上传类标识，
  *       这是权限标识层；文件挂在文档版本上时再叠一层文档级判定——可见性（部门数据范围 +
  *       访问策略 + 权限规则）与该文档上的预览 / 下载动作，两层都过才发链接。
- *       文档级判定复用模块六的 {@code DocumentService}，不在这里另写一套规则。</li>
+ *       文档级判定复用模块六的 {@code DocumentService}，不在这里另写一套规则。
+ *       文件还没回填到版本时（通用上传后的中间态）只允许上传人自己取、超管放行，
+ *       避免拿 fileId 枚举到别人尚未归档的临时文件。</li>
  * </ul>
  *
  * <p>上传到对象存储与写库不是同一个事务，顺序固定为"先传对象、再写库、失败补偿删对象"：
@@ -219,7 +222,7 @@ public class FileService {
     /** 文件详情：按文件编号查（需求 M09-002） */
     public FileObjectVo detail(Long fileId, LoginUser user) {
         DocFileObject file = requireFile(fileId);
-        requireDocumentPermission(docFileObjectMapper.selectFileOwner(fileId), user,
+        requireFileAccess(file, docFileObjectMapper.selectFileOwner(fileId), user,
                 DocumentAccessVo::getCanView, "无权查看该文件");
         return toVo(file);
     }
@@ -259,7 +262,7 @@ public class FileService {
         DocFileObject file = requireFile(fileId);
         DocFileVo owner = docFileObjectMapper.selectFileOwner(fileId);
         // 先判权限再判格式：不支持的格式不该成为"这个文件存在且我能看到"的信号
-        requireDocumentPermission(owner, operator, DocumentAccessVo::getCanPreview, "没有预览该文档的权限");
+        requireFileAccess(file, owner, operator, DocumentAccessVo::getCanPreview, "没有预览该文档的权限");
         if (!isPreviewable(file.getFileExt())) {
             throw new BizException("该文件类型（" + file.getFileExt() + "）不支持在线预览，请下载后查看");
         }
@@ -277,7 +280,7 @@ public class FileService {
     public FileUrlVo downloadUrl(Long fileId, LoginUser operator, HttpServletRequest request) {
         DocFileObject file = requireFile(fileId);
         DocFileVo owner = docFileObjectMapper.selectFileOwner(fileId);
-        requireDocumentPermission(owner, operator, DocumentAccessVo::getCanDownload, "没有下载该文档的权限");
+        requireFileAccess(file, owner, operator, DocumentAccessVo::getCanDownload, "没有下载该文档的权限");
         int accessType = (owner != null && FILE_ROLE_PREVIEW.equals(owner.getFileRole()))
                 ? DocAccessType.DOWNLOAD_CONTROLLED
                 : DocAccessType.DOWNLOAD_ORIGINAL;
@@ -286,17 +289,23 @@ public class FileService {
     }
 
     /**
-     * 文件所属文档的文档级权限：可见性（部门数据范围 + 访问策略 + 权限规则）与指定动作缺一不可。
+     * 文件能不能读（预览 / 下载 / 查详情）的两层判定。
      *
-     * <p>只认权限标识是不够的——那等于"有下载标识就能拿任意文件"，会绕过文档的
-     * {@code access_policy}、密级与部门数据范围（AGENTS.md 第 7 节：权限必须在服务端落地）。
-     * 文件还没挂到任何版本时（通用上传后的中间态）没有文档可判，仍只按权限标识把关，
-     * 与"先上传、再把 file_id 回填到版本"的时序一致。
+     * <p>第一层是接口上的权限标识（控制器注解），第二层是这里：
+     * <ul>
+     *   <li>文件挂在文档版本上：取所属文档，判可见性（部门数据范围 + 访问策略 + 权限规则）与该文档上的动作；</li>
+     *   <li>文件还没回填到任何版本（通用上传后的中间态）：没有文档可判，**只允许上传人自己取，超管放行**。
+     *       否则有 {@code doc:document:view} 的账号拿 fileId 逐个试，就能读到别人刚上传、尚未归档的临时文件
+     *       （AGENTS.md 第 7 节：每个接口都要能说清"谁能调、能看到哪些数据"）。</li>
+     * </ul>
      */
-    private void requireDocumentPermission(DocFileVo owner, LoginUser user,
-                                           Function<DocumentAccessVo, Boolean> action, String message) {
+    private void requireFileAccess(DocFileObject file, DocFileVo owner, LoginUser user,
+                                   Function<DocumentAccessVo, Boolean> action, String message) {
         if (owner == null || owner.getDocumentId() == null) {
-            log.debug("文件尚未关联到文档版本，只按权限标识把关");
+            if (!user.isAdmin() && !Objects.equals(file.getCreatedBy(), user.getUserId())) {
+                throw new BizException(ResultCode.FORBIDDEN, "该文件尚未关联到文档，只有上传人可以访问");
+            }
+            log.debug("文件尚未关联到文档版本，按上传人判定 fileId={} 上传人={}", file.getId(), file.getCreatedBy());
             return;
         }
         DocDocument document = documentService.requireVisibleDocument(owner.getDocumentId(), user);
