@@ -3,6 +3,7 @@ package com.twd.doccenter.module.document.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -84,7 +85,15 @@ public class DocDocument {
     /** 文档描述 */
     private String description;
 
-    /** 乐观锁版本号 */
+    /**
+     * 乐观锁版本号。
+     *
+     * <p>{@code @Version} 让 MyBatis-Plus 在 {@code updateById} 时自动带上
+     * {@code AND version = ?} 并把版本号 +1：带上读到的版本号去更新，影响行数为 0 就说明
+     * 这条文档在本次读和写之间被别人改过，调用方据此报"该文档已被他人修改，请刷新后重试"。
+     * 不标这个注解的话 SQL 里没有版本条件，那几处行数校验形同虚设（后写覆盖先写）。
+     */
+    @Version
     private Long version;
 
     /** 创建人ID */

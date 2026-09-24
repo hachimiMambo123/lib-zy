@@ -2,6 +2,8 @@ package com.twd.doccenter.module.document;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.twd.doccenter.module.document.entity.DocDocument;
+import com.twd.doccenter.module.document.mapper.DocDocumentMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -92,6 +94,9 @@ class DocumentApiTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private DocDocumentMapper documentMapper;
 
     private String operatorToken;
     private String deptUserToken;
@@ -399,6 +404,39 @@ class DocumentApiTest {
         JsonNode accessLogs = get("/api/doc/documents/" + docId + "/logs/access", viewerToken, HttpStatus.OK)
                 .path("data");
         assertThat(accessLogs.isArray()).isTrue();
+    }
+
+    /* ------------------------------- 乐观锁 ------------------------------- */
+
+    @Test
+    @DisplayName("乐观锁：拿旧版本号更新 doc_document 影响 0 行，重新读取后才能改（@Version 已生效）")
+    void docDocumentRejectsStaleUpdate() {
+        long docId = createDocument("TWD-DOC-VERSION", "乐观锁测试文档", ROOT_DEPT_ID, CATEGORY_ID);
+        DocDocument loaded = documentMapper.selectById(docId);
+        assertThat(loaded.getVersion()).isZero();
+
+        // 模拟"另一个请求先改了这条文档"：直接改库并把版本号 +1
+        jdbcTemplate.update("UPDATE doc_document SET doc_name = ?, version = version + 1 WHERE id = ?",
+                "别人先改的名字", docId);
+
+        // 没有 @Version 时这句会成功（后写覆盖先写）；带上注解后必须被拦住
+        DocDocument stale = new DocDocument();
+        stale.setId(docId);
+        stale.setDocName("我改的名字");
+        stale.setVersion(loaded.getVersion());
+        assertThat(documentMapper.updateById(stale)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT doc_name FROM doc_document WHERE id = ?",
+                String.class, docId)).isEqualTo("别人先改的名字");
+
+        // 重新读到新版本号后可以正常更新，且版本号随之 +1
+        DocDocument fresh = documentMapper.selectById(docId);
+        DocDocument retry = new DocDocument();
+        retry.setId(docId);
+        retry.setDocName("刷新后改的名字");
+        retry.setVersion(fresh.getVersion());
+        assertThat(documentMapper.updateById(retry)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT version FROM doc_document WHERE id = ?",
+                Long.class, docId)).isEqualTo(fresh.getVersion() + 1);
     }
 
     /* ------------------------------- 请求方法 ------------------------------- */
