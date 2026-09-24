@@ -49,20 +49,22 @@ import {
   yesNoLabel,
 } from '@/constants/document'
 import type {
+
   PermissionRule,
   PermissionRulePayload,
   PermissionSubject,
   Tag,
   VersionRuleOption,
-} from '@/types/document'
+} from '@/types/document-config'
 import type {
+
   AccessLog,
   ChangeLog,
   DocumentAccess,
   DocumentDetail,
   DocumentExtValue,
   DocumentVersion,
-} from '@/types/document-doc'
+} from '@/types/document'
 import type { ApprovalFlow } from '@/types/workflow'
 import {
   approvalActionTypeLabel,

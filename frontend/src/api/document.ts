@@ -1,5 +1,6 @@
 import type { PageResult } from '@/types/api'
 import type {
+
   CategoryDetail,
   CategoryField,
   CategoryFieldPayload,
@@ -14,8 +15,9 @@ import type {
   VersionRuleOption,
   VersionRulePayload,
   VersionRuleQuery,
-} from '@/types/document'
+} from '@/types/document-config'
 import type {
+
   AccessLog,
   ChangeLog,
   DocumentAccess,
@@ -25,8 +27,9 @@ import type {
   DocumentQuery,
   DocumentRow,
   DocumentVersion,
-} from '@/types/document-doc'
-import type { Tag, TagPayload } from '@/types/document'
+} from '@/types/document'
+import type {
+ Tag, TagPayload } from '@/types/document-config'
 import type { ApprovalFlow, SubmitApprovalPayload } from '@/types/workflow'
 import { del, get, post, put } from '@/api/request'
 

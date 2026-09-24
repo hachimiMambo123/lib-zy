@@ -25,7 +25,7 @@ import type {
   PermissionRulePayload,
   PermissionSubject,
   PermissionTarget,
-} from '@/types/document'
+} from '@/types/document-config'
 import PermissionActionList from '@/components/PermissionActionList.vue'
 
 /**

@@ -1,206 +1,190 @@
 /**
- * 文档中心（模块四：分类与扩展字段）的类型定义，与后端 VO / DTO 一一对应。
+ * 文档本体（台账、文档详情、版本、扩展字段值、文档级日志与权限规则）的类型定义，
+ * 与后端 VO / DTO 一一对应；分类 / 扩展字段定义 / 标签 / 版本规则 / 权限规则这些**配置类**类型在 `document-config.ts`。
  */
+import type { PermissionRule, Tag } from './document-config'
 
-/** 分类树节点 */
-export interface CategoryNode {
+/** 文档台账列表行 */
+export interface DocumentRow {
   id: number
-  parentId: number
-  categoryName: string
-  categoryCode: string
-  /** 1启用 0停用 */
+  docNo: string
+  docName: string
+  drawingNo: string | null
+  parentDocumentId: number | null
+  parentDocName: string | null
+  childCount: number | null
+  categoryId: number
+  categoryName: string | null
+  deptId: number | null
+  deptName: string | null
+  ownerUserId: number | null
+  ownerName: string | null
+  /** 1公开 2继承分类 3自定义 */
+  accessPolicy: number
+  /** 1普通 2内部 3受限 4机密 */
+  confidentialityLevel: number
+  /** 1非受控 2受控 */
+  controlLevel: number
+  /** 1草稿 2待审核 3已发布 4已作废 5已归档 */
   status: number
-  children?: CategoryNode[] | null
+  latestVersionNo: string | null
+  createdAt: string | null
+  updatedAt: string | null
+  /** 扩展字段值汇总（"字段名: 值"） */
+  extValues: string[] | null
 }
 
-/** 分类详情（右侧基础信息区） */
-export interface CategoryDetail {
+/** 文档详情（摘要 + 概览 + 标签） */
+export interface DocumentDetail {
   id: number
-  parentId: number
-  parentName: string
-  categoryName: string
-  categoryCode: string
+  docNo: string
+  docName: string
+  drawingNo: string | null
+  categoryId: number
+  categoryName: string | null
+  deptId: number | null
+  deptName: string | null
+  ownerUserId: number | null
+  ownerName: string | null
+  parentDocumentId: number | null
+  parentDocName: string | null
+  childCount: number | null
+  accessPolicy: number
+  confidentialityLevel: number
+  controlLevel: number
+  status: number
   versionRuleId: number | null
   versionRuleName: string | null
-  status: number
-  sortNo: number
-}
-
-/** 新增 / 编辑分类的请求体 */
-export interface CategoryPayload {
-  parentId?: number | null
-  categoryName: string
-  categoryCode: string
-  versionRuleId?: number | null
-  sortNo?: number | null
-  status?: number | null
-}
-
-/** 分类扩展字段（本级与继承共用一个列表） */
-export interface CategoryField {
-  id: number
-  ownerCategoryId: number
-  ownerCategoryName: string
-  /** true 继承而来（只读），false 本级可维护 */
-  inherited: boolean
-  fieldCode: string
-  fieldName: string
-  /** 1文本 2数字 3日期 4下拉 5布尔 */
-  fieldType: number
-  /** 1是 0否 */
-  isRequired: number
-  /** 1是 0否 */
-  isSearchable: number
-  sortNo: number
-  /** 下拉选项（field_type = 4） */
-  options: string[]
-  /** 1启用 0停用 */
-  status: number
-}
-
-/** 新增 / 编辑扩展字段的请求体（编辑时 fieldCode 不参与） */
-export interface CategoryFieldPayload {
-  fieldName: string
-  fieldCode?: string
-  fieldType: number
-  isRequired?: number
-  isSearchable?: number
-  sortNo?: number
-  options?: string[]
-  status?: number
-}
-
-/** 权限规则 */
-export interface PermissionRule {
-  id: number
-  /** 1分类 2文档 */
-  targetType: number
-  targetId: number
-  targetName: string | null
-  targetCode: string | null
-  subjectType: number
-  subjectId: number
-  subjectName: string | null
-  subjectCode: string | null
-  canView: number
-  canDownload: number
-  canUploadVersion: number
-  canEditMeta: number
-  canPublish: number
-  canApprove: number
-  canVoid: number
-  createdAt: string | null
-}
-
-/** 新增 / 编辑权限规则的请求体（集中维护页会带上目标；分类管理页只提交主体与动作） */
-export interface PermissionRulePayload {
-  targetType?: number
-  targetId?: number
-  subjectType: number
-  subjectId: number
-  canView?: number
-  canDownload?: number
-  canUploadVersion?: number
-  canEditMeta?: number
-  canPublish?: number
-  canApprove?: number
-  canVoid?: number
-}
-
-/** 权限规则列表查询 */
-export interface PermissionRuleQuery {
-  pageNum: number
-  pageSize: number
-  targetType?: number | null
-  targetId?: number | null
-}
-
-/** 权限规则的主体候选项 */
-export interface PermissionSubject {
-  id: number
-  name: string
-  code: string | null
-}
-
-/** 文档标签（标签管理页与文档详情共用） */
-export interface Tag {
-  id: number
-  tagName: string
-  color: string | null
-  remark?: string | null
-  documentCount?: number | null
-  createdAt?: string | null
-}
-
-/** 新增 / 编辑标签的请求体 */
-export interface TagPayload {
-  tagName: string
-  color?: string | null
-}
-
-/** 版本规则下拉项 */
-export interface VersionRuleOption {
-  id: number
-  ruleName: string
-  ruleCode: string
-  ruleType: number
-}
-
-/** 版本规则（列表行与详情同一个结构） */
-export interface VersionRule {
-  id: number
-  ruleName: string
-  ruleCode: string
-  /** 1字母递增 2主版本递增 3主次版本递增 4日期+流水 5手工输入正则校验 6自定义扩展预留 */
-  ruleType: number
-  formatPattern: string | null
-  regexPattern: string | null
-  initialVersion: string | null
-  seqLength: number
-  datePattern: string | null
-  allowManualInput: number
-  allowMajorIncrement: number
-  allowMinorIncrement: number
-  sortNo: number
-  status: number
+  /** 1内部文件 2外来文件 */
+  sourceType: number
+  keywords: string | null
   description: string | null
-  remark: string | null
+  latestVersionNo: string | null
+  currentVersionId: number | null
+  currentFileName: string | null
+  currentFileId: number | null
+  currentFileUploadStatus: number | null
+  tags: Tag[] | null
+  effectiveDate: string | null
+  expiryDate: string | null
   createdAt: string | null
   updatedAt: string | null
 }
 
-/** 新增 / 编辑版本规则的请求体 */
-export interface VersionRulePayload {
-  ruleName: string
-  ruleCode: string
-  ruleType: number
-  formatPattern?: string | null
-  regexPattern?: string | null
-  initialVersion?: string | null
-  seqLength?: number | null
-  datePattern?: string | null
-  allowManualInput?: number | null
-  allowMajorIncrement?: number | null
-  allowMinorIncrement?: number | null
-  sortNo?: number | null
-  status?: number | null
+/** 新增 / 编辑文档的请求体 */
+export interface DocumentPayload {
+  docNo: string
+  docName: string
+  drawingNo?: string | null
+  categoryId: number
+  deptId?: number | null
+  ownerUserId?: number | null
+  versionRuleId?: number | null
+  tagIds?: number[]
+  parentDocumentId?: number | null
+  accessPolicy?: number | null
+  confidentialityLevel?: number | null
+  controlLevel?: number | null
+  sourceType?: number | null
+  keywords?: string | null
   description?: string | null
-  remark?: string | null
+  effectiveDate?: string | null
+  expiryDate?: string | null
 }
 
-/** 版本规则列表查询 */
-export interface VersionRuleQuery {
+/** 台账查询条件 */
+export interface DocumentQuery {
   pageNum: number
   pageSize: number
-  ruleName?: string
-  ruleCode?: string
-  ruleType?: number | null
+  categoryIds?: number[]
+  docNo?: string
+  docName?: string
+  drawingNo?: string
+  ownerUserId?: number | null
+  deptId?: number | null
   status?: number | null
+  extFilters?: Array<{ fieldCode: string; value: string }>
 }
 
-/** 权限规则的目标候选项（分类或文档） */
-export interface PermissionTarget {
-  id: number
-  name: string
-  code: string | null
+/** 当前用户对该文档可用的动作 */
+export interface DocumentAccess {
+  canView: boolean
+  canPreview: boolean
+  canDownload: boolean
+  canUploadVersion: boolean
+  canEditMeta: boolean
+  canPublish: boolean
+  canApprove: boolean
+  canVoid: boolean
+  canDelete: boolean
 }
+
+/** 文档版本 */
+export interface DocumentVersion {
+  id: number
+  versionNo: string
+  versionSeq: number
+  /** 1初版 2修订版 3回滚生成版 */
+  versionType: number
+  /** 1草稿 2待审核 3已发布 4已驳回 5已作废 */
+  status: number
+  changeSummary: string | null
+  isCurrent: number
+  fileId: number | null
+  fileName: string | null
+  fileSize: number | null
+  /** 0待上传 1上传中 2上传成功 3上传失败 */
+  fileUploadStatus: number
+  fileUploadError: string | null
+  publishTime: string | null
+  createdAt: string | null
+  createdByName: string | null
+}
+
+/** 文档的扩展字段与值 */
+export interface DocumentExtValue {
+  fieldId: number
+  fieldCode: string
+  fieldName: string
+  /** 1文本 2数字 3日期 4下拉 5布尔 */
+  fieldType: number
+  isRequired: number
+  isSearchable: number
+  options: string[] | null
+  ownerCategoryId: number
+  ownerCategoryName: string
+  inherited: boolean
+  value: string | null
+}
+
+/** 变更日志 */
+export interface ChangeLog {
+  id: number
+  documentId: number
+  versionId: number | null
+  changeType: string
+  beforeJson: string | null
+  afterJson: string | null
+  changeSummary: string | null
+  operatorUserId: number
+  operatorName: string | null
+  createdAt: string
+}
+
+/** 访问日志 */
+export interface AccessLog {
+  id: number
+  documentId: number
+  versionId: number | null
+  /** 1查看详情 2在线预览 3下载原件 4下载受控件 5查看历史版本 */
+  accessType: number
+  operatorUserId: number
+  operatorName: string | null
+  ip: string | null
+  resultStatus: number
+  failReason: string | null
+  createdAt: string
+}
+
+/** 详情页用的权限规则（复用模块六的结构） */
+export type DocumentPermissionRule = PermissionRule

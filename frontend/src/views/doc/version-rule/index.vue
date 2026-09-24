@@ -16,7 +16,7 @@ import {
   versionRuleTypeLabel,
 } from '@/constants/document'
 import { statusLabel } from '@/constants/system'
-import type { VersionRule } from '@/types/document'
+import type { VersionRule } from '@/types/document-config'
 
 /**
  * 版本规则（需求 M06-001、M06-002）。

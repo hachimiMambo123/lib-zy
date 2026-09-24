@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 
 import { createTag, deleteTag, listTags, updateTag } from '@/api/document'
-import type { Tag } from '@/types/document'
+import type { Tag } from '@/types/document-config'
 
 /**
  * 标签管理（需求 M05-015 ~ M05-017）。

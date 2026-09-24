@@ -39,7 +39,7 @@ import type {
   PermissionRulePayload,
   PermissionSubject,
   VersionRuleOption,
-} from '@/types/document'
+} from '@/types/document-config'
 
 /**
  * 分类管理（需求 M04-001 ~ M04-009）。

@@ -26,8 +26,10 @@ import {
   accessPolicyLabel,
   docStatusLabel,
 } from '@/constants/document'
-import type { CategoryNode, Tag, VersionRuleOption } from '@/types/document'
-import type { DocumentPayload, DocumentRow } from '@/types/document-doc'
+import type {
+ CategoryNode, Tag, VersionRuleOption } from '@/types/document-config'
+import type {
+ DocumentPayload, DocumentRow } from '@/types/document'
 
 /**
  * 文档台账（需求 M05-001 ~ M05-007）。
