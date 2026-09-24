@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { TabPaneName, TabsPaneContext } from 'element-plus'
 
 import { useTabsStore, type TabItem } from '@/stores/tabs'
+import { HOME_PATH } from '@/router'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,19 +18,27 @@ const { tabs, activePath } = storeToRefs(tabsStore)
  */
 const ACTIVE_TAB_ICON = 'CircleCheckFilled'
 
-// 路由变化即登记标签：登录页、404 等 meta.hideInTabs 的页面不进标签
+/** 当前路由对应的标签项；登录页、404 等 meta.hideInTabs 的页面不进标签，返回 null */
+function currentTab(): TabItem | null {
+  if (route.meta.hideInTabs || !route.meta.title) {
+    return null
+  }
+  return {
+    path: route.path,
+    title: route.meta.title,
+    name: typeof route.name === 'string' ? route.name : undefined,
+    icon: typeof route.meta.icon === 'string' ? route.meta.icon : undefined,
+  }
+}
+
+// 路由变化即登记标签
 watch(
   () => route.path,
   () => {
-    if (route.meta.hideInTabs || !route.meta.title) {
-      return
+    const tab = currentTab()
+    if (tab) {
+      tabsStore.addTab(tab)
     }
-    tabsStore.addTab({
-      path: route.path,
-      title: route.meta.title,
-      name: typeof route.name === 'string' ? route.name : undefined,
-      icon: typeof route.meta.icon === 'string' ? route.meta.icon : undefined,
-    })
   },
   { immediate: true },
 )
@@ -45,24 +54,35 @@ function handleTabClick(pane: TabsPaneContext): void {
   }
 }
 
+/**
+ * 关闭标签。
+ *
+ * **允许把最后一个标签也关掉**（主页标签不固定、没有 affix），与线上的"关闭当前窗口"一致；
+ * 关掉的是当前页时优先退到相邻标签；全部关完就回主页——路由一变，「主页」标签会重新登记出来。
+ * 如果关掉的恰好是主页本身，那么路由不会变化、watch 不触发，这时就地把主页再登记回来，
+ * 否则标签栏会一直空着。
+ */
 function handleTabRemove(name: TabPaneName): void {
   const path = String(name)
-  // 至少保留一个标签，避免工作区空掉
-  if (tabs.value.length <= 1) {
-    return
-  }
-
   const index = tabs.value.findIndex((tab) => tab.path === path)
   tabsStore.removeTab(path)
 
   if (path !== route.path) {
     return
   }
-  // 关掉的是当前页：退到相邻标签
   const fallback = tabs.value[index - 1] ?? tabs.value[index]
   if (fallback) {
     router.push(fallback.path)
+    return
   }
+  if (route.path === HOME_PATH) {
+    const tab = currentTab()
+    if (tab) {
+      tabsStore.addTab(tab)
+    }
+    return
+  }
+  router.push(HOME_PATH)
 }
 </script>
 
