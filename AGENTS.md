@@ -144,30 +144,104 @@
 
 ## 4. 仓库结构（约定）
 
+### 4.1 完整目录树
+
 ```
-LibZY/
-├── AGENTS.md                        # 本文
+LibZY/                               ← Git 仓库根（见第 12 节）
+├── AGENTS.md                        # 本文：开发规范与硬规则
+├── README.md                        # 给使用者的入口：本地启动、测试构建、生产部署、文档索引
+├── .gitignore                       # 构建产物 / 依赖 / 敏感配置 / 临时渲染件（完整清单见第 12.3 节）
+├── .env.local                       # 本机凭据与端口（**不入库**，键名见 `docs/部署说明.md`）
+│
 ├── 企业图文档管理系统/                # 需求与进度资料（除进度表状态列外只读）
 │   ├── 企业图文档管理系统_软件需求规格说明书.docx
 │   ├── 企业图文档管理系统_功能说明文档_用户版.docx
-│   ├── doc_center.sql               # 数据库结构唯一依据
 │   ├── 企业图文档管理系统_功能模块与开发进度表.xlsx
-│   └── _生成脚本/                    # 进度表生成脚本（build.py + content.py）
-├── backend/                         # Spring Boot 3
-│   └── src/main/java/com/twd/doccenter/{common,config,security,module}/…
-├── frontend/                        # Vue 3 + Vite
-└── docs/                            # 部署说明、接口说明、页面清单（R4 线上对照记录）、待办清单
+│   ├── doc_center.sql               # **数据库结构唯一依据**（35 张表，不得擅自改）
+│   └── _生成脚本/                    # 进度表生成脚本（build.py + content.py，改范围时用脚本重建）
+│
+├── docs/                            # 四份工程文档，命名固定
+│   ├── 部署说明.md                   # 环境搭建、组件版本、端口、已知坑
+│   ├── 接口说明.md                   # 全部接口、权限口径、业务规则、取数口径
+│   ├── 页面清单.md                   # 页面清单与线上对照记录（R4 的产物）
+│   └── 待办清单.md                   # 未完成项 / 待对照项 / 已定口径 / 会被问到的现象
+│
+├── scripts/                         # 本地环境脚本（不含任何密码，可安全提交）
+│   ├── start-env.cmd / status-env.cmd / stop-env.cmd
+│   └── init-local-data.sql          # 本地初始化数据：部门、角色、账号、菜单、系统配置
+│
+├── backend/                         # Spring Boot 3（Java 21，Maven 坐标 com.twd:doccenter）
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/com/twd/doccenter/
+│       │   ├── DocCenterApplication.java
+│       │   ├── common/              # api（统一响应）/ constant（状态字典）/ dto / exception / health / tx / web
+│       │   ├── config/              # MyBatis-Plus、Redis、MinIO、WebMvc、PasswordEncoder…
+│       │   ├── security/            # JWT、登录态、@RequiresPermission
+│       │   └── module/              # 业务模块，每个模块内部固定分层：
+│       │       ├── auth/            #   controller（参数校验 + 权限注解）/ service（业务与事务边界）/
+│       │       ├── system/          #   mapper（MyBatis-Plus，复杂 SQL 写 XML）/ entity / dto / vo
+│       │       ├── document/        #   （模块三、四、五、六：分类、扩展字段、台账、版本与权限规则）
+│       │       ├── file/            #   （模块九：文件服务）
+│       │       ├── workflow/        #   （模块七：本地审批）
+│       │       ├── audit/           #   （模块八：四类日志）
+│       │       ├── dashboard/       #   （模块二：首页工作台）
+│       │       └── open/            #   （模块十：开放接口，`/open/api/**` 免登录）
+│       ├── main/resources/
+│       │   ├── application.yml      # 公共与非敏感配置（端口、上传上限、预签名有效期、放行路径）
+│       │   ├── application-local.yml(.example)   # 连接凭据与密钥（**真文件不入库**）
+│       │   └── mapper/**/*.xml      # 各模块的复杂 SQL
+│       └── test/java/com/twd/doccenter/          # `*Test` 单测（不依赖外部环境）
+│                                                 # `*ApiTest` 本地环境接口测试（需 TWD_LOCAL_ENV=true）
+│
+└── frontend/                        # Vue 3 + TS + Vite（包名 doc-center-web）
+    ├── package.json / vite.config.ts / tsconfig.json / index.html
+    ├── .env.development / .env.production        # 公开配置（VITE_*，例外入库）
+    ├── public/                                    # 静态资源（favicon）
+    └── src/
+        ├── main.ts / App.vue
+        ├── api/           # 按后端模块拆：request.ts（axios 封装）+ 各模块接口函数
+        ├── components/    # 通用组件：FileUpload / FilePreviewDialog / PermissionActionList
+        ├── composables/   # 组合式复用逻辑（useSession）
+        ├── constants/     # 状态字典与选项（与后端 common/constant 对齐）
+        ├── directives/    # v-permission
+        ├── layout/        # 布局：index.vue + SideMenu / SideMenuItem / TabsBar / UserMenu
+        ├── router/        # 静态路由 + 守卫（业务路由由后端菜单树动态注册）
+        ├── stores/        # Pinia：user / permission / tabs
+        ├── styles/        # 全局样式
+        ├── types/         # 与后端 VO/DTO 一一对应的类型
+        ├── utils/         # 小工具（token 存取等）
+        └── views/         # 页面：目录按业务域分，**目录名与菜单路径的语义一致**，
+                           # 路径用复数、目录用单数（`/system/users` ↔ `views/system/user/index.vue`）
 ```
 
-基础包名 **`com.twd.doccenter`** —— `twd` 是本项目的缩写（**图文档**，与线上系统二级域名 `twd.mgkjhz.cn` 中的项目代号一致），`doccenter` 是模块段。**不含公司标识**，也不取自仓库目录名。Maven 坐标 `groupId=com.twd`、`artifactId=doccenter`。
-
-配套命名口径（已确认，不要再改）：
+### 4.2 命名口径（已确认，不要再改）
 
 | 项 | 取值 |
 |---|---|
 | 基础包名 | `com.twd.doccenter` |
 | Maven groupId / artifactId | `com.twd` / `doccenter` |
-| 数据库名 | `doc_center`（沿用既有结构定义，与 `doc_center.sql` 一致；表名前缀 `sys_` / `doc_` / `wf_` 与此无关） |
+| 数据库名 | `doc_center`（与 `doc_center.sql` 一致；表名前缀 `sys_` / `doc_` / `wf_` 与此无关） |
+
+**跨层引用的名字是"承重"的，改名要连带改数据**（这几处最容易踩）：
+
+| 名字 | 谁在引用 | 改名时要一起改 |
+|---|---|---|
+| `sys_menu.component`（如 `system/user/index`） | 前端 `views/` 下的**视图路径**：`import.meta.glob('../views/**/*.vue')` 按它找组件 | 菜单数据（`sys_menu`）+ `scripts/init-local-data.sql` |
+| `sys_menu.path`（如 `/system/users`） | 前端路由与左侧菜单、顶部标签 | 菜单数据 + 页面清单文档 |
+| `sys_menu.icon` | Element Plus 图标名（全局注册，按名字取组件） | 图标名要与 `@element-plus/icons-vue` 里的名字一致 |
+| Java 包名 | 与 `src/main/java` 下的**目录结构**一一对应 | 目录 + 所有 import + `package` 声明 |
+| `.env.local` 的键名 | `scripts/*.cmd`、`application-local.yml.example` 的注释映射 | 三者要同步 |
+| `doc_center.sql` 表名 / 列名 | 实体与 Mapper XML | 结构文件本身（**非必要不改**，见第 11 节） |
+
+命名风格约定：数据库 `snake_case`、Java `camelCase`、前端组件 `PascalCase`、前端页面一律 `index.vue`（同一目录里的第二个页面才另起名，如 `doc/document/detail.vue`）、文档用四字中文名（`部署说明.md` 等）。
+
+两处**跨层名字不同但都是有意保留**的（看起来像不一致，别"顺手"统一）：
+
+- **模块八**：库里与菜单里叫「日志审计」，所以前端是 `views/log/**`、菜单路径 `/log/*`（页面标题也是"登录日志/操作日志…"）；后端模块目录叫 `audit`（对齐需求 M08 的叫法）。前端 `api/audit.ts`、`types/audit.ts` 跟的是后端叫法。
+- **模块九**：后端是 `module/file`（`/api/files/**`），前端组件叫 `FileUpload` / `FilePreviewDialog`；权限标识沿用文档模块的 `doc:document:*`（线上没有独立的文件权限位，见 `docs/页面清单.md` 第 7 节）。
+
+`common` / `config` / `security` 这些**框架级**代码不放进 `module/`；`module/` 下按业务域分包，域内固定 `controller / service / mapper / entity / dto / vo` 六层，不跨层调用（controller 不直接调 mapper）。
 
 注意：线上系统地址 `twd.mgkjhz.cn` 只是参考环境，**不要**把它的公司域名写进包名、artifactId、数据库名、页面标题或任何交付物。
 
