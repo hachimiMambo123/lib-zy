@@ -49,3 +49,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 ~$*
+
+# ===== 本机自用脚本（Windows 专有，含本机绝对路径，不入库） =====
+scripts/*.cmd

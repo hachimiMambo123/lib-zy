@@ -1,0 +1,18 @@
+# 行尾与二进制处理口径
+#
+# 开发机是 Windows（core.autocrlf=true），提交时已把 CRLF 规范化成 LF，所以仓库里存的都是 LF；
+# 这里用 * text=auto 把这个口径固定下来：检出时由各客户端按自己平台的习惯转换
+# （Windows 转回 CRLF、Linux/macOS 保持 LF），免得跨平台协作时来回"改行尾"。
+* text=auto
+
+# 本身就是二进制的文件，明确不要当文本处理（避免 diff/合并把它们弄坏）
+*.docx binary
+*.xlsx binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+*.jar  binary
+*.exe  binary

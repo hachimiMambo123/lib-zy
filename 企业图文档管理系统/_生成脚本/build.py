@@ -13,7 +13,11 @@ from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
 from openpyxl.comments import Comment
 from openpyxl.worksheet.pagebreak import Break
 
-SKILL = r"C:\Users\22789\.zcode\cli\plugins\cache\zcode-plugins-official\spreadsheets\0.1.7\skills\xlsx"
+# 依赖 ZCode 的 xlsx 技能模板（base.py 提供配色与样式常量）。
+# 默认值是本机的插件缓存路径，换机器用环境变量 TWD_XLSX_SKILL 指到本地那份即可。
+SKILL = os.environ.get(
+    "TWD_XLSX_SKILL",
+    r"C:\Users\22789\.zcode\cli\plugins\cache\zcode-plugins-official\spreadsheets\0.1.7\skills\xlsx")
 sys.path.insert(0, SKILL)
 sys.path.insert(0, os.path.join(SKILL, "templates"))
 import base
@@ -27,8 +31,9 @@ FONT = base.FONT_NAME
 
 from content import MODULES
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else (
-    r"C:\Workspace\Personal\LibZY\企业图文档管理系统\企业图文档管理系统_功能模块与开发进度表.xlsx")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "企业图文档管理系统_功能模块与开发进度表.xlsx")
 
 # ---------- 样式 ----------
 def f(size=11, color=NEUTRAL_900, bold=False):
