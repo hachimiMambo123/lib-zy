@@ -1,0 +1,858 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { useRouter } from 'vue-router'
+
+import {
+  archiveDocument,
+  createDocument,
+  deleteDocument,
+  enableDocument,
+  getCategoryTree,
+  listCategoryFields,
+  listTags,
+  listVersionRuleOptions,
+  pageDocuments,
+  updateDocument,
+  voidDocument,
+} from '@/api/document'
+import { getDeptTree, pageUsers } from '@/api/system'
+import {
+  ACCESS_POLICY_OPTIONS,
+  CONFIDENTIALITY_OPTIONS,
+  CONTROL_LEVEL_OPTIONS,
+  DOC_STATUS_OPTIONS,
+  SOURCE_TYPE_OPTIONS,
+  accessPolicyLabel,
+  docStatusLabel,
+} from '@/constants/document'
+import type { CategoryNode, Tag, VersionRuleOption } from '@/types/document'
+import type { DocumentPayload, DocumentRow } from '@/types/document-doc'
+
+/**
+ * 文档台账（需求 M05-001 ~ M05-007）。
+ *
+ * 结构与交互对照线上 /documentList：
+ *   - 左侧「分类目录」卡片：搜索分类 + 分类树；
+ *   - 右侧：刷新、高级筛选、新增文档按钮；筛选：编号、名称、图号、负责人、部门、状态（+ 扩展字段）；
+ *   - 列表列：状态、编号、名称、图号、父级文档、直接子级、分类、所属部门、负责人、访问策略、
+ *     版本、扩展字段、更新时间（+ 操作）；
+ *   - 行操作：详情、编辑、归档/作废/重新启用、删除（按后端返回的可用动作控制显隐）。
+ *
+ * 扩展字段：线上是把可搜索字段摊成动态列、筛选也是每个字段一个输入框；
+ * 本项目按"一列汇总 + 高级筛选里按字段筛选"实现（口径见 docs/页面清单.md）。
+ */
+defineOptions({ name: 'DocDocumentIndex' })
+
+const router = useRouter()
+
+const loading = ref(false)
+const tableData = ref<DocumentRow[]>([])
+const total = ref(0)
+const categoryTree = ref<CategoryNode[]>([])
+const treeRef = ref()
+const selectedCategoryId = ref<number | null>(null)
+const advancedVisible = ref(false)
+const extFilterRows = ref<Array<{ fieldCode: string; value: string }>>([])
+const extFieldOptions = ref<Array<{ fieldCode: string; fieldName: string }>>([])
+
+const query = reactive({
+  pageNum: 1,
+  pageSize: 20,
+  docNo: '',
+  docName: '',
+  drawingNo: '',
+  ownerUserId: null as number | null,
+  deptId: null as number | null,
+  status: null as number | null,
+})
+
+const ownerOptions = ref<Array<{ id: number; realName: string; username: string }>>([])
+const deptOptions = ref<Array<{ id: number; label: string }>>([])
+
+onMounted(async () => {
+  await Promise.all([loadTree(), loadDeptOptions()])
+  await loadDocuments()
+})
+
+async function loadTree(): Promise<void> {
+  try {
+    categoryTree.value = await getCategoryTree()
+  } catch {
+    categoryTree.value = []
+  }
+}
+
+async function loadDeptOptions(): Promise<void> {
+  try {
+    const tree = await getDeptTree()
+    const flat: Array<{ id: number; label: string }> = []
+    const walk = (nodes: typeof tree, depth: number): void => {
+      for (const node of nodes) {
+        flat.push({ id: node.id, label: `${'—'.repeat(depth)}${node.deptName}` })
+        if (node.children?.length) {
+          walk(node.children, depth + 1)
+        }
+      }
+    }
+    walk(tree, 0)
+    deptOptions.value = flat
+  } catch {
+    deptOptions.value = []
+  }
+}
+
+/** 收集选中分类及其下级（左侧目录按子树过滤） */
+function collectCategoryIds(node: CategoryNode): number[] {
+  const ids = [node.id]
+  for (const child of node.children ?? []) {
+    ids.push(...collectCategoryIds(child))
+  }
+  return ids
+}
+
+function handleNodeClick(data: CategoryNode): void {
+  selectedCategoryId.value = data.id
+  treeRef.value?.setCurrentKey(data.id)
+  query.pageNum = 1
+  void loadDocuments()
+  void loadExtFieldOptions(data.id)
+}
+
+function clearCategory(): void {
+  selectedCategoryId.value = null
+  treeRef.value?.setCurrentKey(null)
+  extFieldOptions.value = []
+  extFilterRows.value = []
+  query.pageNum = 1
+  void loadDocuments()
+}
+
+async function loadExtFieldOptions(categoryId: number): Promise<void> {
+  try {
+    // 台账的扩展字段筛选按"该分类的生效字段里可搜索的那些"给选项（模块四的字段定义接口）
+    const categoryFields = await listCategoryFields(categoryId)
+    extFieldOptions.value = categoryFields
+      .filter((field) => field.status === 1 && field.isSearchable === 1)
+      .map((field) => ({ fieldCode: field.fieldCode, fieldName: field.fieldName }))
+  } catch {
+    extFieldOptions.value = []
+  }
+}
+
+function findNode(nodes: CategoryNode[], id: number): CategoryNode | null {
+  for (const node of nodes) {
+    if (node.id === id) {
+      return node
+    }
+    const found = node.children?.length ? findNode(node.children, id) : null
+    if (found) {
+      return found
+    }
+  }
+  return null
+}
+
+async function loadDocuments(): Promise<void> {
+  loading.value = true
+  try {
+    const selected = selectedCategoryId.value
+    const result = await pageDocuments({
+      pageNum: query.pageNum,
+      pageSize: query.pageSize,
+      categoryIds: selected === null ? undefined : collectCategoryIds(findNode(categoryTree.value, selected) ?? { id: selected } as CategoryNode),
+      docNo: query.docNo.trim() || undefined,
+      docName: query.docName.trim() || undefined,
+      drawingNo: query.drawingNo.trim() || undefined,
+      ownerUserId: query.ownerUserId,
+      deptId: query.deptId,
+      status: query.status,
+      extFilters: extFilterRows.value.filter((row) => row.fieldCode && row.value),
+    })
+    tableData.value = result.records
+    total.value = result.total
+  } catch {
+    // 提示由 axios 拦截器统一处理
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSearch(): void {
+  query.pageNum = 1
+  void loadDocuments()
+}
+
+function handleReset(): void {
+  query.docNo = ''
+  query.docName = ''
+  query.drawingNo = ''
+  query.ownerUserId = null
+  query.deptId = null
+  query.status = null
+  extFilterRows.value = []
+  selectedCategoryId.value = null
+  treeRef.value?.setCurrentKey(null)
+  handleSearch()
+}
+
+async function searchOwners(keyword: string): Promise<void> {
+  try {
+    const result = await pageUsers({ pageNum: 1, pageSize: 50, realName: keyword || undefined })
+    ownerOptions.value = result.records.map((user) => ({
+      id: user.id,
+      realName: user.realName,
+      username: user.username,
+    }))
+  } catch {
+    ownerOptions.value = []
+  }
+}
+
+/* ---------------------------- 新增 / 编辑 ---------------------------- */
+
+const drawerVisible = ref(false)
+const drawerTitle = ref('新增文档')
+const submitting = ref(false)
+const editingId = ref<number | null>(null)
+const formRef = ref<FormInstance>()
+const tagOptions = ref<Tag[]>([])
+const versionRuleOptions = ref<VersionRuleOption[]>([])
+const categoryFlatOptions = ref<Array<{ id: number; label: string }>>([])
+const parentDocumentOptions = ref<Array<{ id: number; docNo: string; docName: string }>>([])
+
+const form = reactive({
+  docNo: '',
+  docName: '',
+  drawingNo: '',
+  categoryId: null as number | null,
+  deptId: null as number | null,
+  ownerUserId: null as number | null,
+  versionRuleId: null as number | null,
+  tagIds: [] as number[],
+  parentDocumentId: null as number | null,
+  accessPolicy: 2,
+  confidentialityLevel: 1,
+  controlLevel: 1,
+  sourceType: 1,
+  keywords: '',
+  description: '',
+})
+
+const rules: FormRules = {
+  docNo: [
+    { required: true, message: '请输入文档编号', trigger: 'blur' },
+    { max: 128, message: '文档编号不能超过 128 个字符', trigger: 'blur' },
+  ],
+  docName: [
+    { required: true, message: '请输入文档名称', trigger: 'blur' },
+    { max: 255, message: '文档名称不能超过 255 个字符', trigger: 'blur' },
+  ],
+  categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }],
+}
+
+function flattenCategories(): void {
+  const flat: Array<{ id: number; label: string }> = []
+  const walk = (nodes: CategoryNode[], depth: number): void => {
+    for (const node of nodes) {
+      if (node.status === 1) {
+        flat.push({ id: node.id, label: `${'—'.repeat(depth)}${node.categoryName}` })
+      }
+      if (node.children?.length) {
+        walk(node.children, depth + 1)
+      }
+    }
+  }
+  walk(categoryTree.value, 0)
+  categoryFlatOptions.value = flat
+}
+
+async function openCreate(): Promise<void> {
+  editingId.value = null
+  drawerTitle.value = '新增文档'
+  Object.assign(form, {
+    docNo: '', docName: '', drawingNo: '', categoryId: selectedCategoryId.value, deptId: null,
+    ownerUserId: null, versionRuleId: null, tagIds: [], parentDocumentId: null,
+    accessPolicy: 2, confidentialityLevel: 1, controlLevel: 1, sourceType: 1, keywords: '', description: '',
+  })
+  drawerVisible.value = true
+  formRef.value?.clearValidate()
+  flattenCategories()
+  await Promise.all([loadTagOptions(), loadVersionRuleOptions(), loadParentDocumentOptions()])
+}
+
+async function openEdit(row: DocumentRow): Promise<void> {
+  editingId.value = row.id
+  drawerTitle.value = '编辑文档'
+  Object.assign(form, {
+    docNo: row.docNo,
+    docName: row.docName,
+    drawingNo: row.drawingNo ?? '',
+    categoryId: row.categoryId,
+    deptId: row.deptId,
+    ownerUserId: row.ownerUserId,
+    versionRuleId: null,
+    tagIds: [],
+    parentDocumentId: row.parentDocumentId,
+    accessPolicy: row.accessPolicy,
+    confidentialityLevel: row.confidentialityLevel,
+    controlLevel: row.controlLevel,
+    sourceType: 1,
+    keywords: '',
+    description: '',
+  })
+  drawerVisible.value = true
+  formRef.value?.clearValidate()
+  flattenCategories()
+  await Promise.all([loadTagOptions(), loadVersionRuleOptions(), loadParentDocumentOptions()])
+  // 编辑时补齐版本规则、标签、关键词与描述这些列表里没有的字段
+  const detail = await import('@/api/document').then((api) => api.getDocument(row.id))
+  form.versionRuleId = detail.versionRuleId
+  form.sourceType = detail.sourceType
+  form.keywords = detail.keywords ?? ''
+  form.description = detail.description ?? ''
+  form.tagIds = (detail.tags ?? []).map((tag) => tag.id)
+}
+
+/** 父级文档候选项：取最近的一批文档（父级关联只用于资料关联，不做全量搜索） */
+async function loadParentDocumentOptions(): Promise<void> {
+  try {
+    const result = await pageDocuments({ pageNum: 1, pageSize: 50 })
+    parentDocumentOptions.value = result.records.map((row) => ({
+      id: row.id,
+      docNo: row.docNo,
+      docName: row.docName,
+    }))
+  } catch {
+    parentDocumentOptions.value = []
+  }
+}
+
+async function loadTagOptions(): Promise<void> {
+  try {
+    tagOptions.value = await listTags()
+  } catch {
+    tagOptions.value = []
+  }
+}
+
+async function loadVersionRuleOptions(): Promise<void> {
+  try {
+    versionRuleOptions.value = await listVersionRuleOptions()
+  } catch {
+    versionRuleOptions.value = []
+  }
+}
+
+async function handleSubmit(): Promise<void> {
+  if (!formRef.value) {
+    return
+  }
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) {
+    return
+  }
+  const payload: DocumentPayload = {
+    docNo: form.docNo.trim(),
+    docName: form.docName.trim(),
+    drawingNo: form.drawingNo.trim(),
+    categoryId: form.categoryId as number,
+    deptId: form.deptId,
+    ownerUserId: form.ownerUserId,
+    versionRuleId: form.versionRuleId,
+    tagIds: form.tagIds,
+    parentDocumentId: form.parentDocumentId,
+    accessPolicy: form.accessPolicy,
+    confidentialityLevel: form.confidentialityLevel,
+    controlLevel: form.controlLevel,
+    sourceType: form.sourceType,
+    keywords: form.keywords.trim(),
+    description: form.description.trim(),
+  }
+  submitting.value = true
+  try {
+    if (editingId.value === null) {
+      const id = await createDocument(payload)
+      ElMessage.success('新增成功')
+      drawerVisible.value = false
+      await loadDocuments()
+      void router.push(`/doc/document-detail/${id}`)
+    } else {
+      await updateDocument(editingId.value, payload)
+      ElMessage.success('保存成功')
+      drawerVisible.value = false
+      await loadDocuments()
+    }
+  } catch {
+    // 提示由 axios 拦截器统一处理
+  } finally {
+    submitting.value = false
+  }
+}
+
+/* ---------------------------- 状态与删除 ---------------------------- */
+
+async function handleArchive(row: DocumentRow): Promise<void> {
+  const confirmed = await ElMessageBox.confirm(`确定归档文档「${row.docName}」？`, '系统提示', {
+    type: 'warning', confirmButtonText: '确认', cancelButtonText: '取消',
+  }).catch(() => false)
+  if (!confirmed) {
+    return
+  }
+  try {
+    await archiveDocument(row.id)
+    ElMessage.success('归档成功')
+    await loadDocuments()
+  } catch {
+    // 提示由 axios 拦截器统一处理
+  }
+}
+
+async function handleVoid(row: DocumentRow): Promise<void> {
+  const confirmed = await ElMessageBox.confirm(`确定作废文档「${row.docName}」？`, '系统提示', {
+    type: 'warning', confirmButtonText: '确认', cancelButtonText: '取消',
+  }).catch(() => false)
+  if (!confirmed) {
+    return
+  }
+  try {
+    await voidDocument(row.id)
+    ElMessage.success('作废成功')
+    await loadDocuments()
+  } catch {
+    // 提示由 axios 拦截器统一处理
+  }
+}
+
+async function handleEnable(row: DocumentRow): Promise<void> {
+  try {
+    await enableDocument(row.id)
+    ElMessage.success('启用成功')
+    await loadDocuments()
+  } catch {
+    // 提示由 axios 拦截器统一处理
+  }
+}
+
+async function handleDelete(row: DocumentRow): Promise<void> {
+  const confirmed = await ElMessageBox.confirm(`确定删除文档「${row.docName}」？只有草稿可以删除。`, '系统提示', {
+    type: 'warning', confirmButtonText: '确认', cancelButtonText: '取消',
+  }).catch(() => false)
+  if (!confirmed) {
+    return
+  }
+  try {
+    await deleteDocument(row.id)
+    ElMessage.success('删除成功')
+    await loadDocuments()
+  } catch {
+    // 提示由 axios 拦截器统一处理
+  }
+}
+
+function openDetail(row: DocumentRow): void {
+  void router.push(`/doc/document-detail/${row.id}`)
+}
+</script>
+
+<template>
+  <div class="document-page">
+    <el-card class="document-page__tree" shadow="never">
+      <template #header>
+        <div class="card-header">
+          <span class="card-header__title">分类目录</span>
+          <el-button size="small" @click="clearCategory">全部</el-button>
+        </div>
+      </template>
+      <el-tree
+        ref="treeRef"
+        :data="categoryTree"
+        node-key="id"
+        default-expand-all
+        highlight-current
+        :expand-on-click-node="false"
+        @node-click="handleNodeClick"
+      >
+        <template #default="{ data }">
+          <span :class="{ 'node-disabled': data.status === 0 }">{{ data.categoryName }}</span>
+        </template>
+      </el-tree>
+    </el-card>
+
+    <el-card class="document-page__list" shadow="never">
+      <div class="filter-bar">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="编号">
+            <el-input v-model="query.docNo" clearable style="width: 140px" />
+          </el-form-item>
+          <el-form-item label="名称">
+            <el-input v-model="query.docName" clearable style="width: 140px" />
+          </el-form-item>
+          <el-form-item label="图号">
+            <el-input v-model="query.drawingNo" clearable style="width: 120px" />
+          </el-form-item>
+          <el-form-item label="负责人">
+            <el-select
+              v-model="query.ownerUserId"
+              filterable
+              remote
+              clearable
+              placeholder="请选择负责人"
+              :remote-method="searchOwners"
+              style="width: 160px"
+            >
+              <el-option
+                v-for="user in ownerOptions"
+                :key="user.id"
+                :label="`${user.realName} / ${user.username}`"
+                :value="user.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="部门">
+            <el-select v-model="query.deptId" clearable placeholder="请选择部门" style="width: 160px">
+              <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.label" :value="dept.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" clearable placeholder="全部" style="width: 120px">
+              <el-option
+                v-for="item in DOC_STATUS_OPTIONS"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="handleSearch">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+            <el-button @click="advancedVisible = !advancedVisible">高级筛选</el-button>
+          </el-form-item>
+        </el-form>
+        <el-button v-permission="'doc:document:add'" type="primary" @click="openCreate">新增文档</el-button>
+      </div>
+
+      <!-- 高级筛选：扩展字段按"字段 + 值"组合过滤（需求 M05-001） -->
+      <div v-if="advancedVisible" class="advanced-bar">
+        <template v-if="selectedCategoryId === null">
+          <span class="advanced-bar__hint">先在左侧选择分类，才能按该分类的扩展字段筛选</span>
+        </template>
+        <template v-else>
+          <div v-for="(row, index) in extFilterRows" :key="index" class="advanced-bar__row">
+            <el-select v-model="row.fieldCode" placeholder="选择扩展字段" style="width: 180px">
+              <el-option
+                v-for="field in extFieldOptions"
+                :key="field.fieldCode"
+                :label="field.fieldName"
+                :value="field.fieldCode"
+              />
+            </el-select>
+            <el-input v-model="row.value" placeholder="字段值（模糊匹配）" style="width: 200px" />
+            <el-button link type="danger" @click="extFilterRows.splice(index, 1)">删除</el-button>
+          </div>
+          <el-button size="small" @click="extFilterRows.push({ fieldCode: '', value: '' })">
+            添加扩展字段条件
+          </el-button>
+        </template>
+      </div>
+
+      <el-table v-loading="loading" :data="tableData" border>
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">{{ docStatusLabel(row.status) }}</template>
+        </el-table-column>
+        <el-table-column prop="docNo" label="编号" min-width="150" />
+        <el-table-column label="名称" min-width="180">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDetail(row)">{{ row.docName }}</el-button>
+          </template>
+        </el-table-column>
+        <el-table-column label="图号" width="120">
+          <template #default="{ row }">{{ row.drawingNo || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="父级文档" min-width="140">
+          <template #default="{ row }">{{ row.parentDocName || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="直接子级" width="90">
+          <template #default="{ row }">{{ row.childCount ?? 0 }}</template>
+        </el-table-column>
+        <el-table-column label="分类" width="130">
+          <template #default="{ row }">{{ row.categoryName || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="所属部门" width="120">
+          <template #default="{ row }">{{ row.deptName || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="负责人" width="110">
+          <template #default="{ row }">{{ row.ownerName || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="访问策略" width="110">
+          <template #default="{ row }">{{ accessPolicyLabel(row.accessPolicy) }}</template>
+        </el-table-column>
+        <el-table-column label="版本" width="90">
+          <template #default="{ row }">{{ row.latestVersionNo || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="扩展字段" min-width="160">
+          <template #default="{ row }">
+            <span v-if="!row.extValues?.length">-</span>
+            <el-tag v-for="item in row.extValues" :key="item" size="small" class="ext-tag">{{ item }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="更新时间" width="170">
+          <template #default="{ row }">{{ row.updatedAt || row.createdAt || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="230" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+            <el-button v-permission="'doc:document:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button
+              v-if="row.status === 3"
+              v-permission="'doc:document:archive'"
+              link
+              type="warning"
+              @click="handleArchive(row)"
+            >
+              归档
+            </el-button>
+            <el-button
+              v-else-if="row.status === 4 || row.status === 5"
+              v-permission="'doc:document:enable'"
+              link
+              type="success"
+              @click="handleEnable(row)"
+            >
+              启用
+            </el-button>
+            <el-button
+              v-else
+              v-permission="'doc:document:void'"
+              link
+              type="warning"
+              @click="handleVoid(row)"
+            >
+              作废
+            </el-button>
+            <el-button
+              v-if="row.status === 1"
+              v-permission="'doc:document:delete'"
+              link
+              type="danger"
+              @click="handleDelete(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-pagination
+        v-model:current-page="query.pageNum"
+        v-model:page-size="query.pageSize"
+        class="pagination"
+        :total="total"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        @current-change="loadDocuments"
+        @size-change="handleSearch"
+      />
+    </el-card>
+
+    <!-- 新增 / 编辑文档：字段与线上抽屉一一对应 -->
+    <el-drawer v-model="drawerVisible" :title="drawerTitle" size="560px">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="96px">
+        <el-form-item label="文档编号" prop="docNo">
+          <el-input v-model="form.docNo" maxlength="128" :disabled="editingId !== null" />
+        </el-form-item>
+        <el-form-item label="文档名称" prop="docName">
+          <el-input v-model="form.docName" maxlength="255" />
+        </el-form-item>
+        <el-form-item label="图号">
+          <el-input v-model="form.drawingNo" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="分类" prop="categoryId">
+          <el-select v-model="form.categoryId" filterable class="full-width" placeholder="请选择分类">
+            <el-option
+              v-for="item in categoryFlatOptions"
+              :key="item.id"
+              :label="item.label"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="负责人">
+          <el-select
+            v-model="form.ownerUserId"
+            filterable
+            remote
+            clearable
+            placeholder="请选择负责人"
+            :remote-method="searchOwners"
+            class="full-width"
+          >
+            <el-option
+              v-for="user in ownerOptions"
+              :key="user.id"
+              :label="`${user.realName} / ${user.username}`"
+              :value="user.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="版本规则">
+          <el-select v-model="form.versionRuleId" clearable placeholder="请选择版本规则" class="full-width">
+            <el-option
+              v-for="rule in versionRuleOptions"
+              :key="rule.id"
+              :label="rule.ruleName"
+              :value="rule.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-select v-model="form.tagIds" multiple clearable placeholder="请选择标签" class="full-width">
+            <el-option v-for="tag in tagOptions" :key="tag.id" :label="tag.tagName" :value="tag.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="所属部门">
+          <el-select v-model="form.deptId" clearable placeholder="请选择部门" class="full-width">
+            <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.label" :value="dept.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="父级文档">
+          <el-select v-model="form.parentDocumentId" filterable clearable placeholder="请选择父级文档"
+                     class="full-width">
+            <el-option
+              v-for="doc in parentDocumentOptions"
+              :key="doc.id"
+              :label="`${doc.docNo} ${doc.docName}`"
+              :value="doc.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="访问策略">
+          <el-select v-model="form.accessPolicy" class="full-width">
+            <el-option
+              v-for="item in ACCESS_POLICY_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="密级">
+          <el-select v-model="form.confidentialityLevel" class="full-width">
+            <el-option
+              v-for="item in CONFIDENTIALITY_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="管控级别">
+          <el-select v-model="form.controlLevel" class="full-width">
+            <el-option
+              v-for="item in CONTROL_LEVEL_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="来源类型">
+          <el-select v-model="form.sourceType" class="full-width">
+            <el-option
+              v-for="item in SOURCE_TYPE_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="关键词">
+          <el-input v-model="form.keywords" maxlength="500" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="form.description" type="textarea" :rows="3" maxlength="1000" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="drawerVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
+      </template>
+    </el-drawer>
+  </div>
+</template>
+
+<style scoped>
+.document-page {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.document-page__tree {
+  flex: 0 0 240px;
+}
+
+.document-page__list {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-header__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filter-bar :deep(.el-form-item) {
+  margin-bottom: 8px;
+}
+
+.advanced-bar {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+}
+
+.advanced-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.advanced-bar__hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ext-tag {
+  margin-right: 4px;
+}
+
+.pagination {
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+
+.node-disabled {
+  color: var(--el-text-color-disabled);
+}
+
+.full-width {
+  width: 100%;
+}
+</style>

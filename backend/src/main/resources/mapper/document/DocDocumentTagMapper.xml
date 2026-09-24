@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.document.mapper.DocDocumentTagMapper">
+
+    <select id="selectTagsByDocument" resultType="com.twd.doccenter.module.document.vo.TagVo">
+        SELECT t.id, t.tag_name AS tag_name, t.color AS color, t.created_at AS created_at
+        FROM doc_document_tag dt
+        JOIN doc_tag t ON t.id = dt.tag_id
+        WHERE dt.document_id = #{documentId}
+        ORDER BY t.id ASC
+    </select>
+
+</mapper>

@@ -1,0 +1,51 @@
+# ===== 后端（Java / Spring Boot）=====
+backend/target/
+**/*.class
+**/*.jar
+!.mvn/wrapper/maven-wrapper.jar
+!.mvn/wrapper/*.jar
+
+# ===== 前端（Vue / Vite）=====
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.local
+
+# ===== 运行日志与临时文件 =====
+*.log
+logs/
+tmp/
+.render/
+*.tmp
+*~
+
+# ===== Python（进度表生成脚本）=====
+__pycache__/
+*.pyc
+
+# ===== 敏感配置（见 AGENTS.md 第 11 节红线）=====
+**/application-local.yml
+**/application-local.yaml
+**/application-dev.yml
+.env
+.env.*
+*.local
+*.key
+*.pem
+
+# 例外：前端构建期公开配置。Vite 会把 VITE_* 内联进产物，本身不含密钥，
+# 且缺了会导致页面标题与接口前缀取值不对，需要随仓库走。
+!frontend/.env.development
+!frontend/.env.production
+
+# ===== IDE =====
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+
+# ===== Windows / Office 锁文件 =====
+Thumbs.db
+desktop.ini
+~$*

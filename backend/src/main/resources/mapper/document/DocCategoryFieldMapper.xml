@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.document.mapper.DocCategoryFieldMapper">
+
+    <!--
+      某分类的生效字段 = 本级字段（含停用）+ 所有祖先分类的启用字段（需求 M04-008 字段继承）。
+
+      两条口径写在这里：
+        1. 本级保留停用字段——否则停用之后表里那行就消失了，再也没有入口把它启用回来；
+        2. 祖先只取启用字段——停用的定义不该继续影响后代分类，也不再要求后代文档录入。
+
+      depth 是本级到该来源分类的距离（0 = 本级），排序按「本级在前、然后由近及远、同一来源内按 sort_no」，
+      与线上「继承字段只读，本级字段可维护」的展示一致。
+    -->
+    <select id="selectEffectiveFields" resultType="com.twd.doccenter.module.document.vo.CategoryFieldVo">
+        WITH RECURSIVE category_chain AS (
+            SELECT c.id, c.parent_id, c.category_name, 0 AS depth
+            FROM doc_category c
+            WHERE c.id = #{categoryId}
+            UNION ALL
+            SELECT parent.id, parent.parent_id, parent.category_name, chain.depth + 1
+            FROM doc_category parent
+            JOIN category_chain chain ON parent.id = chain.parent_id
+        )
+        SELECT f.id              AS id,
+               f.category_id     AS owner_category_id,
+               chain.category_name AS owner_category_name,
+               CASE WHEN chain.depth = 0 THEN 0 ELSE 1 END AS inherited,
+               f.field_code      AS field_code,
+               f.field_name      AS field_name,
+               f.field_type      AS field_type,
+               f.is_required     AS is_required,
+               f.is_searchable   AS is_searchable,
+               f.sort_no         AS sort_no,
+               f.options_json    AS options_json,
+               f.status          AS status
+        FROM category_chain chain
+        JOIN doc_category_field f ON f.category_id = chain.id
+        WHERE chain.depth = 0
+           OR f.status = 1
+        ORDER BY chain.depth ASC, f.sort_no ASC, f.id ASC
+    </select>
+
+    <!-- 删除字段前检查是否已有文档录过值：有值就不能删，应改为停用（值表归模块五，这里只读计数） -->
+    <select id="countFieldValues" resultType="long">
+        SELECT COUNT(*)
+        FROM doc_document_ext
+        WHERE field_id = #{fieldId}
+    </select>
+
+</mapper>

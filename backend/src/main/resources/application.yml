@@ -1,0 +1,67 @@
+# ==========================================================================
+# 企业图文档管理系统 —— 后端公共配置（可提交）
+# 连接凭据、密钥等敏感项一律不写在本文件，放 application-local.yml（.gitignore 已忽略）
+# ==========================================================================
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: doc-center
+  # 默认走本地开发配置；本机凭据在 application-local.yml
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      # 时间字段统一 LocalDateTime → ISO8601 字符串，不使用时间戳
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      # Spring 侧的兜底上限。业务上限读 sys_config 的 doc.maxUploadSizeMb（见 FileService）：
+      # 生效值取两者中较小的一个——超过本行的请求在进业务代码前就被拒了，提示里的上限不能比它大。
+      # 要把上传上限调过 200MB，这里与那条系统配置要一起改。
+      max-file-size: 200MB
+      max-request-size: 200MB
+  mvc:
+    # 路径没匹配到控制器时抛异常，由全局异常处理转成统一响应体，而不是返回默认错误页
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      # 前端静态资源由 Nginx 提供，后端不注册静态资源映射
+      add-mappings: false
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.twd.doccenter.module
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+  global-config:
+    banner: false
+    db-config:
+      # 主键由数据库自增（表结构统一 AUTO_INCREMENT）
+      id-type: auto
+      table-underline: true
+
+app:
+  security:
+    # 免登录放行的路径：登录接口本身必须放行，其余业务接口一律要带令牌。
+    # 只放这三类——运维自检、登录、开放接口；不要把 /api/auth/** 整体放行，
+    # /logout、/me、/menus 都需要按令牌定位当前会话。
+    permit-urls:
+      - /api/health
+      - /api/auth/login
+      - /open/api/**
+  jwt:
+    issuer: doc-center
+    expire-minutes: 120
+  minio:
+    # 预签名链接有效期，按"短有效期"原则设置
+    presign-expire-minutes: 30
+
+logging:
+  level:
+    root: info
+    com.twd.doccenter: info

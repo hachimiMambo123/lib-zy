@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.workflow.mapper.WorkflowTaskMapper">
+
+    <!--
+      任务列表与详情共用的字段：任务 + 业务单 + 版本 + 文档 + 发起人。
+      业务对象是"文档版本"（business_id = 版本ID），所以文档要经版本带出来。
+      别名统一用 br 表示业务单，避免与权限规则子查询里的 r 撞名。
+    -->
+    <sql id="taskColumns">
+        SELECT t.id AS id, t.business_record_id AS business_record_id,
+               t.approval_instance_id AS approval_instance_id,
+               t.task_status AS task_status, t.node_name AS node_name,
+               t.assigned_at AS assigned_at, t.finished_at AS finished_at,
+               t.comment_text AS comment_text,
+               br.business_type AS business_type, br.business_no AS business_no,
+               br.business_title AS business_title, br.apply_reason AS apply_reason,
+               br.status AS business_status, br.provider_type AS provider_type,
+               br.created_by AS starter_user_id, br.created_name AS starter_name,
+               d.id AS document_id, d.doc_no AS doc_no, d.doc_name AS doc_name,
+               d.category_id AS category_id, c.category_name AS category_name,
+               d.dept_id AS dept_id, dept.dept_name AS dept_name,
+               d.owner_user_id AS owner_user_id, u.real_name AS owner_name,
+               v.id AS version_id, v.version_no AS version_no,
+               v.change_summary AS change_summary,
+               v.file_id AS file_id, f.original_file_name AS file_name,
+               f.file_ext AS file_ext, f.file_size AS file_size
+        FROM wf_approval_task t
+        JOIN wf_business_record br ON br.id = t.business_record_id
+        LEFT JOIN doc_version v ON v.id = br.business_id
+        LEFT JOIN doc_document d ON d.id = v.document_id
+        LEFT JOIN doc_category c ON c.id = d.category_id
+        LEFT JOIN sys_dept dept ON dept.id = d.dept_id
+        LEFT JOIN sys_user u ON u.id = d.owner_user_id
+        LEFT JOIN doc_file_object f ON f.id = v.file_id
+    </sql>
+
+    <!--
+      "当前用户相关"的过滤：超管看全部；其余用户看 我发起的 / 我处理过的 / 轮到我处理的。
+      轮到我处理的那一段里，文档可见性直接 include 文档模块的 visibilityFilter
+      （跨命名空间引用，保证与台账同一套口径），再加上"我对该文档有审核动作"的规则命中。
+      公开策略（access_policy = 1）的文档不参与规则判定，因此排除掉——与
+      DocumentAccessService.resolveActions 的判定保持一致（公开文档的写类动作只归超管）。
+    -->
+    <sql id="relatedFilter">
+        <if test="!access.admin">
+            AND (
+                br.created_by = #{access.userId}
+                OR t.approver_user_id = #{access.userId}
+                OR (
+                    t.task_status = 1
+                    <include refid="com.twd.doccenter.module.document.mapper.DocDocumentMapper.visibilityFilter"/>
+                    AND d.access_policy &lt;&gt; 1
+                    AND EXISTS (
+                        SELECT 1 FROM doc_permission_rule pr
+                        WHERE pr.can_approve = 1
+                          AND (
+                            (pr.target_type = 2 AND pr.target_id = d.id)
+                            OR (d.access_policy = 2 AND pr.target_type = 1 AND pr.target_id = d.category_id)
+                          )
+                          AND (
+                            (pr.subject_type = 3 AND pr.subject_id = #{access.userId})
+                            <if test="access.deptIds != null and access.deptIds.size() > 0">
+                            OR (pr.subject_type = 2 AND pr.subject_id IN
+                                <foreach collection="access.deptIds" item="deptId" open="(" separator="," close=")">
+                                    #{deptId}
+                                </foreach>)
+                            </if>
+                            <if test="access.roleIds != null and access.roleIds.size() > 0">
+                            OR (pr.subject_type = 1 AND pr.subject_id IN
+                                <foreach collection="access.roleIds" item="roleId" open="(" separator="," close=")">
+                                    #{roleId}
+                                </foreach>)
+                            </if>
+                          )
+                    )
+                )
+            )
+        </if>
+    </sql>
+
+    <!-- 审批任务列表：三个筛选项之间是"与"，与相关范围一起构成最终结果集 -->
+    <select id="selectTaskPage" resultType="com.twd.doccenter.module.workflow.vo.WorkflowTaskVo">
+        <include refid="taskColumns"/>
+        <where>
+            <if test="query.businessType != null and query.businessType != ''">
+                AND br.business_type = #{query.businessType}
+            </if>
+            <if test="query.taskStatus != null">
+                AND t.task_status = #{query.taskStatus}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (
+                    br.business_no LIKE CONCAT('%', #{query.keyword}, '%')
+                    OR br.business_title LIKE CONCAT('%', #{query.keyword}, '%')
+                    OR d.doc_name LIKE CONCAT('%', #{query.keyword}, '%')
+                )
+            </if>
+            <include refid="relatedFilter"/>
+        </where>
+        <!--
+          排序：与线上一致，只有业务单号 / 分配时间 / 完成时间三列可排。
+          列名在这里写死、方向按 asc / desc 各一条分支，不用 ${} 拼串（避免 SQL 注入）；
+          给了白名单以外的值就走默认的"分配时间倒序"。
+          每种排序都用 t.id 兜底，同一时间戳的多条任务顺序稳定（翻页不会重复或漏行）。
+        -->
+        <choose>
+            <when test="query.sortField == 'businessNo' and query.sortOrder == 'asc'">
+                ORDER BY br.business_no ASC, t.id DESC
+            </when>
+            <when test="query.sortField == 'businessNo'">
+                ORDER BY br.business_no DESC, t.id DESC
+            </when>
+            <when test="query.sortField == 'assignedAt' and query.sortOrder == 'asc'">
+                ORDER BY t.assigned_at ASC, t.id DESC
+            </when>
+            <when test="query.sortField == 'assignedAt'">
+                ORDER BY t.assigned_at DESC, t.id DESC
+            </when>
+            <when test="query.sortField == 'finishedAt' and query.sortOrder == 'asc'">
+                ORDER BY t.finished_at ASC, t.id DESC
+            </when>
+            <when test="query.sortField == 'finishedAt'">
+                ORDER BY t.finished_at DESC, t.id DESC
+            </when>
+            <otherwise>
+                ORDER BY t.assigned_at DESC, t.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- 任务详情：与列表同一套过滤，看不见的任务返回空由 service 按"不存在"处理 -->
+    <select id="selectTaskDetail" resultType="com.twd.doccenter.module.workflow.vo.WorkflowTaskDetailVo">
+        <include refid="taskColumns"/>
+        WHERE t.id = #{id}
+        <include refid="relatedFilter"/>
+    </select>
+
+</mapper>

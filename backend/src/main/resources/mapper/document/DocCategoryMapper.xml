@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.document.mapper.DocCategoryMapper">
+
+    <!--
+      删除分类前的引用检查：分类下还有文档就不能删（需求 M04-005）。
+      文档表 doc_document 的写入归模块五，这里只做只读计数。
+    -->
+    <select id="countDocuments" resultType="long">
+        SELECT COUNT(*)
+        FROM doc_document
+        WHERE category_id = #{categoryId}
+    </select>
+
+    <!-- 有多少分类绑定了这条版本规则（删除版本规则前的前置校验） -->
+    <select id="countVersionRuleBindings" resultType="long">
+        SELECT COUNT(*)
+        FROM doc_category
+        WHERE version_rule_id = #{ruleId}
+    </select>
+
+</mapper>

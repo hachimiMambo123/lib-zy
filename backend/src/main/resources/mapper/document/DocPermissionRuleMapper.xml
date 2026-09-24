@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.document.mapper.DocPermissionRuleMapper">
+
+    <!--
+      规则的目标与主体名称。目标按 target_type 取分类名或文档名，主体按 subject_type 取角色/部门/用户。
+      两边都用 LEFT JOIN：目标或主体被删除后规则本身保留，名称显示为空由前端兜底，
+      不在数据库里做隐式清理（审计口径上规则是"谁配过什么权限"的记录）。
+    -->
+    <sql id="ruleColumns">
+        r.id                  AS id,
+        r.target_type         AS target_type,
+        r.target_id           AS target_id,
+        CASE r.target_type
+            WHEN 1 THEN c.category_name
+            ELSE d.doc_name
+        END                   AS target_name,
+        CASE r.target_type
+            WHEN 1 THEN c.category_code
+            ELSE d.doc_no
+        END                   AS target_code,
+        r.subject_type        AS subject_type,
+        r.subject_id          AS subject_id,
+        CASE r.subject_type
+            WHEN 1 THEN ro.role_name
+            WHEN 2 THEN dept.dept_name
+            ELSE u.real_name
+        END                   AS subject_name,
+        CASE r.subject_type
+            WHEN 1 THEN ro.role_code
+            WHEN 2 THEN dept.dept_code
+            ELSE u.username
+        END                   AS subject_code,
+        r.can_view            AS can_view,
+        r.can_download        AS can_download,
+        r.can_upload_version  AS can_upload_version,
+        r.can_edit_meta       AS can_edit_meta,
+        r.can_publish         AS can_publish,
+        r.can_approve         AS can_approve,
+        r.can_void            AS can_void,
+        r.created_at          AS created_at
+        FROM doc_permission_rule r
+        LEFT JOIN doc_category c ON r.target_type = 1 AND c.id = r.target_id
+        LEFT JOIN doc_document d ON r.target_type = 2 AND d.id = r.target_id
+        LEFT JOIN sys_role ro ON r.subject_type = 1 AND ro.id = r.subject_id
+        LEFT JOIN sys_dept dept ON r.subject_type = 2 AND dept.id = r.subject_id
+        LEFT JOIN sys_user u ON r.subject_type = 3 AND u.id = r.subject_id
+    </sql>
+
+    <select id="selectRules" resultType="com.twd.doccenter.module.document.vo.PermissionRuleVo">
+        SELECT <include refid="ruleColumns"/>
+        WHERE r.target_type = #{targetType}
+          AND r.target_id = #{targetId}
+        ORDER BY r.id ASC
+    </select>
+
+    <!-- 集中维护页的分页查询：按目标类型与目标过滤，最新的规则排在前面 -->
+    <select id="selectRulePage" resultType="com.twd.doccenter.module.document.vo.PermissionRuleVo">
+        SELECT <include refid="ruleColumns"/>
+        <where>
+            <if test="targetType != null">
+                AND r.target_type = #{targetType}
+            </if>
+            <if test="targetId != null">
+                AND r.target_id = #{targetId}
+            </if>
+        </where>
+        ORDER BY r.target_type ASC, r.target_id ASC, r.id ASC
+    </select>
+
+    <!-- 主体候选项：只给启用中的角色 / 部门 / 用户，与「添加权限」只对有权限的对象配置保持一致 -->
+    <select id="selectRoleSubjects" resultType="com.twd.doccenter.module.document.vo.PermissionSubjectVo">
+        SELECT id AS id, role_name AS name, role_code AS code
+        FROM sys_role
+        WHERE status = 1
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectDeptSubjects" resultType="com.twd.doccenter.module.document.vo.PermissionSubjectVo">
+        SELECT id AS id, dept_name AS name, dept_code AS code
+        FROM sys_dept
+        WHERE status = 1
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <!-- 用户数量可能很大，按账号/姓名模糊搜索后截断，避免一次下发整张用户表 -->
+    <select id="selectUserSubjects" resultType="com.twd.doccenter.module.document.vo.PermissionSubjectVo">
+        SELECT id AS id, real_name AS name, username AS code
+        FROM sys_user
+        WHERE status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (username LIKE CONCAT('%', #{keyword}, '%') OR real_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id ASC
+        LIMIT 50
+    </select>
+
+    <!-- 目标候选项：分类按名称/编码搜索，文档按名称/编号搜索，都带上限 -->
+    <select id="selectCategoryTargets" resultType="com.twd.doccenter.module.document.vo.PermissionTargetVo">
+        SELECT id AS id, category_name AS name, category_code AS code
+        FROM doc_category
+        WHERE status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (category_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR category_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY sort_no ASC, id ASC
+        LIMIT 100
+    </select>
+
+    <select id="selectDocumentTargets" resultType="com.twd.doccenter.module.document.vo.PermissionTargetVo">
+        SELECT id AS id, doc_name AS name, doc_no AS code
+        FROM doc_document
+        <if test="keyword != null and keyword != ''">
+            WHERE doc_name LIKE CONCAT('%', #{keyword}, '%')
+               OR doc_no LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY id DESC
+        LIMIT 100
+    </select>
+
+</mapper>

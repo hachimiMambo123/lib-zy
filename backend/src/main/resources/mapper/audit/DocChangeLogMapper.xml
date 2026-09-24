@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.audit.mapper.DocChangeLogMapper">
+
+    <!--
+      文档变更日志分页：join 文档与版本取编号/名称/版本号，按文档编号、版本号、变更类型、
+      操作人与时间范围筛选；变更前/变更后两列原样下发 JSON 片段（与线上一致，前端悬停看全文）。
+      可见性与访问日志同一套口径。
+    -->
+    <select id="selectChangeLogPage" resultType="com.twd.doccenter.module.audit.vo.DocChangeLogVo">
+        SELECT c.id, c.document_id AS document_id, d.doc_no AS doc_no, d.doc_name AS doc_name,
+               c.version_id AS version_id, v.version_no AS version_no,
+               c.change_type AS change_type, c.change_summary AS change_summary,
+               c.before_json AS before_json, c.after_json AS after_json,
+               c.operator_user_id AS operator_user_id, c.operator_name AS operator_name,
+               c.created_at AS created_at
+        FROM doc_change_log c
+        LEFT JOIN doc_document d ON d.id = c.document_id
+        LEFT JOIN doc_version v ON v.id = c.version_id
+        <where>
+            <if test="query.docNo != null and query.docNo != ''">
+                AND d.doc_no LIKE CONCAT('%', #{query.docNo}, '%')
+            </if>
+            <if test="query.versionNo != null and query.versionNo != ''">
+                AND v.version_no LIKE CONCAT('%', #{query.versionNo}, '%')
+            </if>
+            <if test="query.changeType != null and query.changeType != ''">
+                AND c.change_type = #{query.changeType}
+            </if>
+            <if test="query.operatorName != null and query.operatorName != ''">
+                AND c.operator_name LIKE CONCAT('%', #{query.operatorName}, '%')
+            </if>
+            <if test="beginTime != null">
+                AND c.created_at &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null">
+                AND c.created_at &lt;= #{endTime}
+            </if>
+            <include refid="com.twd.doccenter.module.document.mapper.DocDocumentMapper.visibilityFilter"/>
+        </where>
+        ORDER BY c.id DESC
+    </select>
+
+</mapper>

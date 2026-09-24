@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.dashboard.mapper.DashboardMapper">
+
+    <!--
+      文档侧的统计都 include 文档模块的可见性片段（跨命名空间引用）：部门数据范围 + 访问策略 + 权限规则。
+      这段条件只写一遍——首页、台账、文档类日志三处都用它，数字与列表才对得上。
+      操作类型分布的分档在 SQL 里做，页面上只负责画图；「下载导出」这一类保留（与线上图例一致），
+      但本项目的下载留痕写在文档访问日志里、不写操作日志，因此它通常是 0（见 docs/待办清单.md 第三节）。
+    -->
+    <sql id="visibility">
+        <include refid="com.twd.doccenter.module.document.mapper.DocDocumentMapper.visibilityFilter"/>
+    </sql>
+
+    <!-- 操作日志条数：平台级统计，不按部门裁剪（与模块八的操作日志页一致） -->
+    <select id="countOperLogs" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_oper_log o
+        WHERE o.created_at &gt;= #{begin}
+          AND o.created_at &lt; #{end}
+        <if test="operationResult != null">
+            AND o.operation_result = #{operationResult}
+        </if>
+    </select>
+
+    <!-- 操作类型分布：当天的操作日志按业务类型分档 -->
+    <select id="countOperLogsByType" resultType="com.twd.doccenter.module.dashboard.vo.OperationTypeCountVo">
+        SELECT CASE
+                   WHEN o.biz_type = 'DOCUMENT_INSERT' THEN '新增文档'
+                   WHEN o.biz_type IN ('DOCUMENT_UPDATE', 'DOCUMENT_EXT_UPDATE', 'CATEGORY_UPDATE',
+                                       'CATEGORY_FIELD_UPDATE', 'VERSION_RULE_UPDATE', 'PERMISSION_RULE_UPDATE',
+                                       'TAG_UPDATE') THEN '编辑修改'
+                   WHEN o.biz_type IN ('DOCUMENT_DELETE', 'CATEGORY_DELETE', 'CATEGORY_FIELD_DELETE',
+                                       'TAG_DELETE', 'VERSION_RULE_DELETE', 'PERMISSION_RULE_DELETE') THEN '删除操作'
+                   WHEN o.biz_type IN ('APPROVAL_SUBMIT', 'APPROVAL_APPROVE', 'APPROVAL_REJECT') THEN '审批处理'
+                   WHEN o.biz_type LIKE '%DOWNLOAD%' THEN '下载导出'
+                   ELSE '其他操作'
+               END AS label,
+               COUNT(*) AS count
+        FROM sys_oper_log o
+        WHERE o.created_at &gt;= #{begin}
+          AND o.created_at &lt; #{end}
+        GROUP BY label
+    </select>
+
+    <!-- 文档总数（可见范围） -->
+    <select id="countDocuments" resultType="long">
+        SELECT COUNT(*)
+        FROM doc_document d
+        <where>
+            <include refid="visibility"/>
+        </where>
+    </select>
+
+    <!-- 某段时间内新增的文档数（可见范围），用于「本年新增」与文档总数的环比基准 -->
+    <select id="countDocumentsCreatedBetween" resultType="long">
+        SELECT COUNT(*)
+        FROM doc_document d
+        WHERE d.created_at &gt;= #{begin}
+          AND d.created_at &lt; #{end}
+        <include refid="visibility"/>
+    </select>
+
+    <!-- 上传数：按天统计新增版本（可见范围内的文档） -->
+    <select id="countVersionsByDay" resultType="java.util.Map">
+        SELECT DATE_FORMAT(v.created_at, '%Y-%m-%d') AS day, COUNT(*) AS total
+        FROM doc_version v
+        JOIN doc_document d ON d.id = v.document_id
+        WHERE v.created_at &gt;= #{begin}
+          AND v.created_at &lt; #{end}
+        <include refid="visibility"/>
+        GROUP BY day
+    </select>
+
+    <!--
+      访问量：按天统计文档访问日志（可见范围内的文档）。
+      用 LEFT JOIN 而不是 JOIN：文档删除后留下的访问痕迹同模块八的「文档访问日志」页一样计入
+      （超管看得见，其他人看不见——可见性条件里 d 为空时自然不成立），
+      否则首页的访问量会比那一页少，两个数字对不上。
+    -->
+    <select id="countAccessLogsByDay" resultType="java.util.Map">
+        SELECT DATE_FORMAT(a.created_at, '%Y-%m-%d') AS day, COUNT(*) AS total
+        FROM doc_access_log a
+        LEFT JOIN doc_document d ON d.id = a.document_id
+        WHERE a.created_at &gt;= #{begin}
+          AND a.created_at &lt; #{end}
+        <include refid="visibility"/>
+        GROUP BY day
+    </select>
+
+    <!--
+      各类型文件数量：统计版本上引用的**原文件**（预览件不单独计数），按后缀分档。
+      前六类与线上一致，另补视频文件与其他文件，保证所有后缀都有归属、合计等于文件总数。
+    -->
+    <select id="countFilesByType" resultType="com.twd.doccenter.module.dashboard.vo.FileTypeCountVo">
+        SELECT CASE
+                   WHEN f.file_ext = 'pdf' THEN 'PDF文档'
+                   WHEN f.file_ext IN ('doc', 'docx') THEN 'Word文档'
+                   WHEN f.file_ext IN ('xls', 'xlsx', 'csv') THEN 'Excel表格'
+                   WHEN f.file_ext IN ('ppt', 'pptx') THEN 'PPT演示'
+                   WHEN f.file_ext IN ('dwg', 'dxf') THEN 'CAD图纸'
+                   WHEN f.file_ext IN ('jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg') THEN '图片文件'
+                   WHEN f.file_ext IN ('mp4', 'avi', 'mov', 'wmv', 'mkv', 'flv') THEN '视频文件'
+                   ELSE '其他文件'
+               END AS label,
+               COUNT(*) AS count
+        FROM doc_version v
+        JOIN doc_document d ON d.id = v.document_id
+        JOIN doc_file_object f ON f.id = v.file_id
+        WHERE 1 = 1
+        <include refid="visibility"/>
+        GROUP BY label
+    </select>
+
+    <!-- 审批处理次数：当天写入的通过/驳回动作（可见范围内的文档） -->
+    <select id="countApprovalHandledBetween" resultType="long">
+        SELECT COUNT(*)
+        FROM wf_approval_log l
+        JOIN wf_business_record br ON br.id = l.business_record_id
+        LEFT JOIN doc_version v ON v.id = br.business_id
+        LEFT JOIN doc_document d ON d.id = v.document_id
+        WHERE l.action_type IN ('APPROVE', 'REJECT')
+          AND l.created_at &gt;= #{begin}
+          AND l.created_at &lt; #{end}
+        <include refid="visibility"/>
+    </select>
+
+</mapper>

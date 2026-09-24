@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.workflow.mapper.WorkflowApprovalLogMapper">
+
+    <!--
+      某个版本的流转节点：从业务单关联到版本（business_id = 版本ID），按时间倒序。
+      同一秒内的多条按 id 倒序，最新的动作始终排在最上面。
+    -->
+    <select id="selectFlowNodes" resultType="com.twd.doccenter.module.workflow.vo.ApprovalFlowNodeVo">
+        SELECT l.action_type AS action_type, l.operator_name AS operator_name,
+               l.after_status AS after_status, l.created_at AS created_at,
+               l.comment_text AS comment_text
+        FROM wf_approval_log l
+        JOIN wf_business_record br ON br.id = l.business_record_id
+        WHERE br.business_type = #{businessType}
+          AND br.business_id = #{versionId}
+        ORDER BY l.created_at DESC, l.id DESC
+    </select>
+
+</mapper>

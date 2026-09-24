@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.audit.mapper.SysOperLogMapper">
+
+    <!--
+      操作日志分页：模块 / 业务类型 / 业务ID / 操作人 / 结果 / 时间范围，条件之间是"与"。
+      刻意不查 request_uri 与 request_method：不向前端暴露底层请求细节
+      （需求 M08 的业务规则 + AGENTS.md 第 7 节）。
+    -->
+    <select id="selectOperLogPage" resultType="com.twd.doccenter.module.audit.vo.OperLogVo">
+        SELECT o.id, o.module_name AS module_name, o.biz_type AS biz_type, o.biz_id AS biz_id,
+               o.operator_user_id AS operator_user_id, o.operator_name AS operator_name,
+               o.operation_result AS operation_result, o.error_msg AS error_msg, o.ip, o.created_at AS created_at
+        FROM sys_oper_log o
+        <where>
+            <if test="query.moduleName != null and query.moduleName != ''">
+                AND o.module_name = #{query.moduleName}
+            </if>
+            <if test="query.bizType != null and query.bizType != ''">
+                AND o.biz_type = #{query.bizType}
+            </if>
+            <if test="query.bizId != null">
+                AND o.biz_id = #{query.bizId}
+            </if>
+            <if test="query.operatorName != null and query.operatorName != ''">
+                AND o.operator_name LIKE CONCAT('%', #{query.operatorName}, '%')
+            </if>
+            <if test="query.operationResult != null">
+                AND o.operation_result = #{query.operationResult}
+            </if>
+            <if test="beginTime != null">
+                AND o.created_at &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null">
+                AND o.created_at &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY o.id DESC
+    </select>
+
+</mapper>

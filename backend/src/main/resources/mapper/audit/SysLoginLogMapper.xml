@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.audit.mapper.SysLoginLogMapper">
+
+    <!--
+      登录日志分页：账号 / IP / 结果 / 时间范围四个条件之间是"与"。
+      记录只增不改，这里只读；不提供任何更新或删除语句。
+    -->
+    <select id="selectLoginLogPage" resultType="com.twd.doccenter.module.audit.vo.LoginLogVo">
+        SELECT l.id, l.user_id AS user_id, l.username, l.ip, l.user_agent AS user_agent,
+               l.login_result AS login_result, l.fail_reason AS fail_reason, l.created_at AS created_at
+        FROM sys_login_log l
+        <where>
+            <if test="query.username != null and query.username != ''">
+                AND l.username LIKE CONCAT('%', #{query.username}, '%')
+            </if>
+            <if test="query.ip != null and query.ip != ''">
+                AND l.ip LIKE CONCAT('%', #{query.ip}, '%')
+            </if>
+            <if test="query.loginResult != null">
+                AND l.login_result = #{query.loginResult}
+            </if>
+            <if test="beginTime != null">
+                AND l.created_at &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null">
+                AND l.created_at &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY l.id DESC
+    </select>
+
+</mapper>

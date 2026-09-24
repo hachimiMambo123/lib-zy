@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.file.mapper.DocFileObjectMapper">
+
+    <!--
+      文件 + 所属版本信息。一个版本最多两条：file_id 是原始文件（MAIN），
+      preview_file_id 是预览件（PREVIEW），用 UNION ALL 摊平成两行，调用方按 file_role 区分。
+      这里只读 doc_version / doc_document：这两张表的写入归模块五，文件服务只做只读关联。
+    -->
+    <sql id="versionFileUnion">
+        SELECT v.id                AS version_id,
+               v.document_id       AS document_id,
+               v.version_no        AS version_no,
+               v.version_seq       AS version_seq,
+               v.version_type      AS version_type,
+               v.status            AS version_status,
+               v.is_current        AS current_version,
+               v.file_upload_status AS file_upload_status,
+               v.file_upload_error AS file_upload_error,
+               'MAIN'              AS file_role,
+               v.file_id           AS file_object_id
+        FROM doc_version v
+        <where>
+            <if test="versionId != null">
+                AND v.id = #{versionId}
+            </if>
+            <if test="documentId != null">
+                AND v.document_id = #{documentId}
+            </if>
+            AND v.file_id IS NOT NULL
+        </where>
+        UNION ALL
+        SELECT v.id, v.document_id, v.version_no, v.version_seq, v.version_type, v.status,
+               v.is_current, v.file_upload_status, v.file_upload_error,
+               'PREVIEW', v.preview_file_id
+        FROM doc_version v
+        <where>
+            <if test="versionId != null">
+                AND v.id = #{versionId}
+            </if>
+            <if test="documentId != null">
+                AND v.document_id = #{documentId}
+            </if>
+            AND v.preview_file_id IS NOT NULL
+        </where>
+    </sql>
+
+    <!--
+      按文档或按版本查文件：两个条件都给时按交集（该版本且属于该文档），只给一个时按其中一个过滤。
+      调用方（FileService）保证至少给一个，否则会把整库版本文件捞出来。
+      版本序号倒序，最新的版本排在前面。
+    -->
+    <select id="selectVersionFiles" resultType="com.twd.doccenter.module.file.vo.DocFileVo">
+        SELECT f.id                 AS file_id,
+               x.file_role          AS file_role,
+               f.original_file_name AS original_file_name,
+               f.stored_file_name   AS stored_file_name,
+               f.file_ext           AS file_ext,
+               f.content_type       AS content_type,
+               f.file_size          AS file_size,
+               f.file_md5           AS file_md5,
+               f.file_sha256        AS file_sha256,
+               f.upload_status      AS upload_status,
+               f.created_at         AS file_created_at,
+               x.document_id        AS document_id,
+               d.doc_no             AS doc_no,
+               d.doc_name           AS doc_name,
+               d.control_level      AS control_level,
+               x.version_id         AS version_id,
+               x.version_no         AS version_no,
+               x.version_seq        AS version_seq,
+               x.version_type       AS version_type,
+               x.version_status     AS version_status,
+               x.current_version    AS current_version,
+               x.file_upload_status AS file_upload_status,
+               x.file_upload_error  AS file_upload_error
+        FROM (
+            <include refid="versionFileUnion"/>
+        ) x
+        JOIN doc_file_object f ON f.id = x.file_object_id
+        JOIN doc_document d ON d.id = x.document_id
+        ORDER BY x.version_seq DESC, x.file_role ASC
+    </select>
+
+    <!--
+      按文件反查所属文档与版本，用于写文档访问日志、判断下载的是原件还是受控件。
+      一个文件对象可能被多个版本引用（例如回滚后再次使用），取当前版本优先的一条。
+      查不到说明这个文件还没关联到任何版本（通用上传后的中间态），调用方按"无归属"处理。
+    -->
+    <select id="selectFileOwner" resultType="com.twd.doccenter.module.file.vo.DocFileVo">
+        SELECT v.document_id   AS document_id,
+               d.doc_no        AS doc_no,
+               d.doc_name      AS doc_name,
+               d.control_level AS control_level,
+               v.id            AS version_id,
+               v.version_no    AS version_no,
+               CASE WHEN v.file_id = #{fileId} THEN 'MAIN' ELSE 'PREVIEW' END AS file_role
+        FROM doc_version v
+        JOIN doc_document d ON d.id = v.document_id
+        WHERE v.file_id = #{fileId}
+           OR v.preview_file_id = #{fileId}
+        ORDER BY v.is_current DESC, v.id DESC
+        LIMIT 1
+    </select>
+
+    <!--
+      版本 → 文档：只给版本条件查文件时，先拿文档编号做文档级权限判定。
+      版本不存在时没有行，调用方按 null 处理。
+    -->
+    <select id="selectDocumentIdByVersionId" resultType="java.lang.Long">
+        SELECT v.document_id FROM doc_version v WHERE v.id = #{versionId}
+    </select>
+
+</mapper>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.open.mapper.OpenApiMapper">
+
+    <!--
+      组合查询已发布文档（需求 M11-002 的查询 + M11-004 的结果过滤）。
+
+      结果过滤一律用 JOIN（不是 LEFT JOIN）表达，缺任何一环的文档自然不出现：
+        d.status = 3                   文档已发布（草稿/待审核/已作废/已归档都不返回）
+        JOIN doc_version ON current    必须有当前版本
+        v.file_upload_status = 2       当前版本的原文件必须上传成功
+        JOIN doc_file_object           原文件对象必须还在（预签名链接要它的 object_key）
+
+      这里没有权限与数据范围过滤：开放接口不校验调用方身份、不判断访问策略，靠网络访问控制限定范围
+      （需求 M11 的业务规则 + AGENTS.md 第 7 节）。
+
+      自定义字段条件是"字段编码 + 值"的一组 EXISTS，组之间与组内都是"与"。
+    -->
+    <sql id="openDocumentColumns">
+        SELECT d.id AS document_id, d.doc_no, d.doc_name, d.drawing_no,
+               d.keywords, d.description, d.confidentiality_level, d.control_level, d.source_type,
+               d.effective_date, d.expiry_date, d.updated_at,
+               c.category_code AS category_code, c.category_name AS category_name,
+               dept.dept_name AS dept_name, u.real_name AS owner_name,
+               v.id AS version_id, v.version_no AS version_no, v.version_type AS version_type,
+               v.change_summary AS change_summary, v.publish_time AS publish_time,
+               f.original_file_name AS file_name, f.file_ext AS file_ext, f.file_size AS file_size,
+               f.object_key AS object_key, f.content_type AS content_type,
+               pf.object_key AS preview_object_key, pf.original_file_name AS preview_file_name,
+               pf.content_type AS preview_content_type, pf.file_ext AS preview_file_ext
+        FROM doc_document d
+        JOIN doc_category c ON c.id = d.category_id
+        JOIN doc_version v ON v.id = d.current_version_id
+        JOIN doc_file_object f ON f.id = v.file_id
+        LEFT JOIN doc_file_object pf ON pf.id = v.preview_file_id
+        LEFT JOIN sys_dept dept ON dept.id = d.dept_id
+        LEFT JOIN sys_user u ON u.id = d.owner_user_id
+    </sql>
+
+    <select id="selectOpenDocumentPage" resultType="com.twd.doccenter.module.open.vo.OpenDocumentRowVo">
+        <include refid="openDocumentColumns"/>
+        <where>
+            AND d.status = 3
+            AND v.file_upload_status = 2
+            <if test="query.categoryCode != null and query.categoryCode != ''">
+                AND c.category_code = #{query.categoryCode}
+            </if>
+            <if test="query.docNo != null and query.docNo != ''">
+                AND d.doc_no LIKE CONCAT('%', #{query.docNo}, '%')
+            </if>
+            <if test="query.docName != null and query.docName != ''">
+                AND d.doc_name LIKE CONCAT('%', #{query.docName}, '%')
+            </if>
+            <if test="query.extFilters != null">
+                <foreach collection="query.extFilters" item="extFilter">
+                    <if test="extFilter.fieldCode != null and extFilter.fieldCode != ''">
+                        AND EXISTS (
+                            SELECT 1 FROM doc_document_ext e
+                            JOIN doc_category_field cf ON cf.id = e.field_id
+                            WHERE e.document_id = d.id
+                              AND cf.field_code = #{extFilter.fieldCode}
+                              AND e.field_value LIKE CONCAT('%', #{extFilter.value}, '%')
+                        )
+                    </if>
+                </foreach>
+            </if>
+        </where>
+        ORDER BY d.id DESC
+    </select>
+
+    <!-- 扩展字段值：只给已录过值的字段，按文档分组由 service 完成 -->
+    <select id="selectDocumentExtValues" resultType="com.twd.doccenter.module.open.vo.OpenDocumentExtValueVo">
+        SELECT f.field_code AS field_code, f.field_name AS field_name, f.field_type AS field_type,
+               e.field_value AS value, e.document_id AS document_id
+        FROM doc_document_ext e
+        JOIN doc_category_field f ON f.id = e.field_id
+        WHERE e.document_id IN
+        <foreach collection="documentIds" item="documentId" open="(" separator="," close=")">
+            #{documentId}
+        </foreach>
+          AND e.field_value IS NOT NULL
+          AND e.field_value != ''
+        ORDER BY e.document_id ASC, f.sort_no ASC, f.id ASC
+    </select>
+
+</mapper>

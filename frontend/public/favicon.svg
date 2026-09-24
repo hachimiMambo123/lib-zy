@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="企业图文档管理系统">
+  <!-- 站点图标：蓝色圆角方块 + 「图」字，与布局左上角 logo 保持一致（本站自绘，不使用任何第三方标识） -->
+  <rect width="64" height="64" rx="13" fill="#3b8ff0" />
+  <text x="32" y="47" text-anchor="middle" font-size="40" font-weight="700"
+        font-family="Microsoft YaHei, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, sans-serif"
+        fill="#ffffff">图</text>
+</svg>

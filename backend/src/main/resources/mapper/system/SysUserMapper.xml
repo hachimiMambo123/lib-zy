@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.system.mapper.SysUserMapper">
+
+    <!--
+      用户管理列表：join 部门取名称，一次查全展示所需字段。
+      密码列不在选择列表里——列表接口永远不返回它，比"查出来再记得别序列化"更稳妥。
+    -->
+    <select id="selectUserPage" resultType="com.twd.doccenter.module.system.vo.UserVo">
+        SELECT u.id, u.username, u.real_name, u.mobile, u.email, u.dept_id, d.dept_name AS dept_name,
+               u.job_title, u.status, u.is_admin, u.last_login_time, u.created_at
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.id = u.dept_id
+        <where>
+            <if test="query.username != null and query.username != ''">
+                AND u.username LIKE CONCAT('%', #{query.username}, '%')
+            </if>
+            <if test="query.realName != null and query.realName != ''">
+                AND u.real_name LIKE CONCAT('%', #{query.realName}, '%')
+            </if>
+            <if test="query.deptId != null">
+                AND u.dept_id = #{query.deptId}
+            </if>
+            <if test="query.status != null">
+                AND u.status = #{query.status}
+            </if>
+        </where>
+        ORDER BY u.id ASC
+    </select>
+
+    <!--
+      删除用户前的引用检查。每类引用聚合成一行（带条数），数据量再大也只返回几行，
+      服务端直接拿去拼提示语。
+      每个分支都要 HAVING COUNT(*) > 0：聚合查询在没有匹配行时仍会返回一行（值为 NULL），
+      少了这个过滤条件就会凭空多出一条 NULL 引用，把"没有引用"误判成"被引用"，删除永远做不成。
+      只查业务表：部门负责人、文档负责人、审批发起人与审核人；
+      日志表（登录 / 操作 / 访问 / 变更 / 审批日志）的引用不参与判断——审计记录本身要保留，
+      账号删除后日志里的 user_id 指向已删除用户是有意为之，日志里同时存了账号与姓名快照。
+    -->
+    <select id="selectUserReferences" resultType="java.lang.String">
+        SELECT CONCAT('部门负责人（', GROUP_CONCAT(d.dept_name ORDER BY d.id SEPARATOR '、'), '）')
+        FROM sys_dept d
+        WHERE d.leader_user_id = #{userId}
+        HAVING COUNT(*) &gt; 0
+        UNION ALL
+        SELECT CONCAT('文档负责人（共 ', COUNT(*), ' 个文档）')
+        FROM doc_document
+        WHERE owner_user_id = #{userId}
+        HAVING COUNT(*) &gt; 0
+        UNION ALL
+        SELECT CONCAT('审批发起人（共 ', COUNT(*), ' 条审核）')
+        FROM wf_approval_instance
+        WHERE starter_user_id = #{userId}
+        HAVING COUNT(*) &gt; 0
+        UNION ALL
+        SELECT CONCAT('审批任务处理人（共 ', COUNT(*), ' 条任务）')
+        FROM wf_approval_task
+        WHERE approver_user_id = #{userId}
+        HAVING COUNT(*) &gt; 0
+    </select>
+
+</mapper>

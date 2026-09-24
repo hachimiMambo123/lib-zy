@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.audit.mapper.DocAccessLogMapper">
+
+    <!--
+      文档访问日志分页：join 文档与版本取编号/名称/版本号（线上这一列显示的是文档ID，
+      本项目显示编号 + 名称，筛选也按编号）。
+      可见性直接 include 文档模块的可见性片段（跨命名空间引用），保证"文档台账里看不见的文档，
+      它的访问日志也看不见"。文档已被删除时左连接为空，对超管仍可见（审计痕迹不消失）。
+    -->
+    <select id="selectAccessLogPage" resultType="com.twd.doccenter.module.audit.vo.DocAccessLogVo">
+        SELECT a.id, a.document_id AS document_id, d.doc_no AS doc_no, d.doc_name AS doc_name,
+               a.version_id AS version_id, v.version_no AS version_no,
+               a.access_type AS access_type, a.operator_user_id AS operator_user_id,
+               a.operator_name AS operator_name, a.ip, a.result_status AS result_status,
+               a.fail_reason AS fail_reason, a.created_at AS created_at
+        FROM doc_access_log a
+        LEFT JOIN doc_document d ON d.id = a.document_id
+        LEFT JOIN doc_version v ON v.id = a.version_id
+        <where>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (d.doc_no LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR d.doc_name LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+            <if test="query.docNo != null and query.docNo != ''">
+                AND d.doc_no LIKE CONCAT('%', #{query.docNo}, '%')
+            </if>
+            <if test="query.operatorName != null and query.operatorName != ''">
+                AND a.operator_name LIKE CONCAT('%', #{query.operatorName}, '%')
+            </if>
+            <if test="query.accessType != null">
+                AND a.access_type = #{query.accessType}
+            </if>
+            <if test="query.resultStatus != null">
+                AND a.result_status = #{query.resultStatus}
+            </if>
+            <if test="beginTime != null">
+                AND a.created_at &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null">
+                AND a.created_at &lt;= #{endTime}
+            </if>
+            <include refid="com.twd.doccenter.module.document.mapper.DocDocumentMapper.visibilityFilter"/>
+        </where>
+        ORDER BY a.id DESC
+    </select>
+
+</mapper>

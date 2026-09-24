@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.document.mapper.DocVersionMapper">
+
+    <!--
+      版本列表：join 文件对象取原文件名与大小、join 用户取创建人姓名。
+      当前版本排最前（页面上的"当前版本"直接看列表第一行也对），其余按版本序号倒序。
+    -->
+    <select id="selectVersions" resultType="com.twd.doccenter.module.document.vo.DocumentVersionVo">
+        SELECT v.id, v.version_no AS version_no, v.version_seq AS version_seq,
+               v.version_type AS version_type, v.status AS status,
+               v.change_summary AS change_summary, v.is_current AS is_current,
+               v.file_id AS file_id, f.original_file_name AS file_name, f.file_size AS file_size,
+               v.file_upload_status AS file_upload_status, v.file_upload_error AS file_upload_error,
+               v.publish_time AS publish_time, v.created_at AS created_at,
+               u.real_name AS created_by_name
+        FROM doc_version v
+        LEFT JOIN doc_file_object f ON f.id = v.file_id
+        LEFT JOIN sys_user u ON u.id = v.created_by
+        WHERE v.document_id = #{documentId}
+        ORDER BY v.is_current DESC, v.version_seq DESC
+    </select>
+
+    <select id="selectVersion" resultType="com.twd.doccenter.module.document.vo.DocumentVersionVo">
+        SELECT v.id, v.version_no AS version_no, v.version_seq AS version_seq,
+               v.version_type AS version_type, v.status AS status,
+               v.change_summary AS change_summary, v.is_current AS is_current,
+               v.file_id AS file_id, f.original_file_name AS file_name, f.file_size AS file_size,
+               v.file_upload_status AS file_upload_status, v.file_upload_error AS file_upload_error,
+               v.publish_time AS publish_time, v.created_at AS created_at,
+               u.real_name AS created_by_name
+        FROM doc_version v
+        LEFT JOIN doc_file_object f ON f.id = v.file_id
+        LEFT JOIN sys_user u ON u.id = v.created_by
+        WHERE v.document_id = #{documentId}
+          AND v.id = #{versionId}
+    </select>
+
+    <select id="selectVersionNos" resultType="java.lang.String">
+        SELECT version_no
+        FROM doc_version
+        WHERE document_id = #{documentId}
+        ORDER BY version_seq ASC
+    </select>
+
+    <select id="selectMaxSeq" resultType="java.lang.Integer">
+        SELECT MAX(version_seq)
+        FROM doc_version
+        WHERE document_id = #{documentId}
+    </select>
+
+</mapper>

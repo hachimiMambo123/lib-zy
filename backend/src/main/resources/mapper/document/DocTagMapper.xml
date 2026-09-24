@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.document.mapper.DocTagMapper">
+
+    <!-- 标签列表带使用量：删除前要提示"还有几份文档在用"（需求 M05-017） -->
+    <select id="selectTagsWithCount" resultType="com.twd.doccenter.module.document.vo.TagVo">
+        SELECT t.id, t.tag_name AS tag_name, t.color AS color,
+               (SELECT COUNT(*) FROM doc_document_tag dt WHERE dt.tag_id = t.id) AS document_count,
+               t.created_at AS created_at
+        FROM doc_tag t
+        ORDER BY t.id ASC
+    </select>
+
+    <select id="countDocuments" resultType="long">
+        SELECT COUNT(*)
+        FROM doc_document_tag
+        WHERE tag_id = #{tagId}
+    </select>
+
+</mapper>

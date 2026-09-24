@@ -1,0 +1,109 @@
+import { computed, ref, watch } from 'vue'
+import { defineStore } from 'pinia'
+
+/** 顶部多标签的一项 */
+export interface TabItem {
+  path: string
+  title: string
+  /** 组件名，keep-alive 的 include 按它匹配（与路由名一致） */
+  name?: string
+  /** 图标名，取路由 meta.icon（业务页面对应 sys_menu.icon，与左侧菜单同一个图标） */
+  icon?: string
+}
+
+/** 标签历史在浏览器本地的存储键（对照线上：线上也是把标签历史放 localStorage） */
+const STORAGE_KEY = 'docCenter.tabs'
+
+/**
+ * 顶部多标签状态：路由变化时登记标签，关闭时移除。
+ *
+ * 缓存名单只取已打开且有组件名的标签，未打开过的页面不占内存。
+ *
+ * 标签历史会写到 localStorage，刷新后接着用（线上同样如此）；**退出登录时清掉**，
+ * 避免下一个登录的人看到上一个人的页面标题（线上没有清，这里按不跨账号残留处理）。
+ */
+export const useTabsStore = defineStore('tabs', () => {
+  const tabs = ref<TabItem[]>([])
+  const activePath = ref('')
+
+  const cachedViews = computed(() =>
+    tabs.value.filter((tab) => tab.name).map((tab) => tab.name as string),
+  )
+
+  function addTab(tab: TabItem): void {
+    if (!tabs.value.some((item) => item.path === tab.path)) {
+      tabs.value.push(tab)
+    }
+    activePath.value = tab.path
+  }
+
+  function removeTab(path: string): void {
+    tabs.value = tabs.value.filter((item) => item.path !== path)
+  }
+
+  /**
+   * 用本地的标签历史补全当前标签列表。
+   *
+   * `keep` 由调用方给出：只有路由表里还有的路径才恢复——路由表是按当前登录人的菜单注册的，
+   * 因此"上次能看、这次没权限"的页面自然不会回来，也不会留下打不开的标签。
+   * 恢复时保留上次的顺序，当前页标签（本次访问刚登记的）排在最后。
+   */
+  function restore(keep: (path: string) => boolean): void {
+    const saved = readPersisted().filter((tab) => keep(tab.path))
+    const extra = tabs.value.filter((tab) => !saved.some((item) => item.path === tab.path))
+    tabs.value = [...saved, ...extra]
+  }
+
+  function reset(): void {
+    tabs.value = []
+    activePath.value = ''
+    clearPersisted()
+  }
+
+  /** 读本地历史：存的东西坏了或格式不对就当没有，不影响进入系统 */
+  function readPersisted(): TabItem[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      const parsed: unknown = raw ? JSON.parse(raw) : null
+      if (!Array.isArray(parsed)) {
+        return []
+      }
+      return parsed
+        .filter(
+          (item): item is TabItem =>
+            !!item && typeof item.path === 'string' && typeof item.title === 'string',
+        )
+        .map((item) => ({
+          path: item.path,
+          title: item.title,
+          name: typeof item.name === 'string' ? item.name : undefined,
+          icon: typeof item.icon === 'string' ? item.icon : undefined,
+        }))
+    } catch {
+      return []
+    }
+  }
+
+  function clearPersisted(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // 存储不可用（隐私模式等）时忽略：标签在本次会话里照常工作
+    }
+  }
+
+  // 标签增删即落盘；写失败不影响使用
+  watch(
+    tabs,
+    (value) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+      } catch {
+        // 同上
+      }
+    },
+    { deep: true },
+  )
+
+  return { tabs, activePath, cachedViews, addTab, removeTab, restore, reset }
+})
