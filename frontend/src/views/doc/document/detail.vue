@@ -66,6 +66,7 @@ import type {
   DocumentVersion,
 } from '@/types/document'
 import type { ApprovalFlow } from '@/types/workflow'
+import { useTabsStore } from '@/stores/tabs'
 import {
   approvalActionTypeLabel,
   approvalInstanceStatusLabel,
@@ -89,6 +90,7 @@ defineOptions({ name: 'DocDocumentDetail' })
 
 const route = useRoute()
 const router = useRouter()
+const tabsStore = useTabsStore()
 const documentId = computed(() => Number(route.params.id))
 
 const loading = ref(false)
@@ -152,6 +154,21 @@ const latestVersion = computed<DocumentVersion | null>(() => {
 
 onMounted(loadAll)
 watch(documentId, () => void loadAll())
+
+/**
+ * 顶部标签的标题带上文档名。
+ *
+ * 标签是布局层的 TabsBar 按路由 meta.title 先登记的（那时还没取到文档），这里拿到文档名后再改；
+ * 同一个视图会被打开成多个标签（不同文档），只叫「文档详情」分不清是哪一个（2026-09-24 实测）。
+ */
+watch(
+  () => detail.value?.docName,
+  (docName) => {
+    if (docName) {
+      tabsStore.setTitle(route.path, `文档详情（${docName}）`)
+    }
+  },
+)
 
 async function loadAll(): Promise<void> {
   if (!documentId.value) {

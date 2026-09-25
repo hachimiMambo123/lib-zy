@@ -42,6 +42,20 @@ export const useTabsStore = defineStore('tabs', () => {
   }
 
   /**
+   * 改某个标签的标题。
+   *
+   * 文档详情这类"一个视图会被打开成多个标签"的页面靠它把文档名带进标签——否则同时打开几份文档，
+   * 标签全叫「文档详情」分不清是哪一个（2026-09-24 实测）。改的是标签记录本身，
+   * 所以刷新后按历史恢复出来的标题也是带文档名的。
+   */
+  function setTitle(path: string, title: string): void {
+    const tab = tabs.value.find((item) => item.path === path)
+    if (tab && tab.title !== title) {
+      tab.title = title
+    }
+  }
+
+  /**
    * 用本地的标签历史补全当前标签列表。
    *
    * `keep` 由调用方给出：只有路由表里还有的路径才恢复——路由表是按当前登录人的菜单注册的，
@@ -105,5 +119,5 @@ export const useTabsStore = defineStore('tabs', () => {
     { deep: true },
   )
 
-  return { tabs, activePath, cachedViews, addTab, removeTab, restore, reset }
+  return { tabs, activePath, cachedViews, addTab, removeTab, setTitle, restore, reset }
 })
