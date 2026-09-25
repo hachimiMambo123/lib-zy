@@ -136,6 +136,20 @@ const submitApprovalVisible = ref(false)
 const submitApprovalSubmitting = ref(false)
 const submitApprovalForm = reactive({ versionId: 0, versionNo: '', applyReason: '' })
 
+/**
+ * 「当前版本」区在"还没有已发布版本"时退回展示的那条版本记录：最新的一条（按版本序号）。
+ *
+ * 为什么要有它：`detail.latestVersionNo` 由后端**在发布时**写入，传完初始版本还没发布时它是空，
+ * 于是刚传完版本、版本页签里明明列着一条草稿版，顶部却写「还没有版本」、按钮还叫「上传初始版本」
+ * （2026-09-24 实测）。已发布过的文档仍走 `latestVersionNo` 那条分支，口径不变。
+ */
+const latestVersion = computed<DocumentVersion | null>(() => {
+  if (!versions.value.length) {
+    return null
+  }
+  return versions.value.reduce((latest, item) => (item.versionSeq > latest.versionSeq ? item : latest))
+})
+
 onMounted(loadAll)
 watch(documentId, () => void loadAll())
 
@@ -541,6 +555,23 @@ function isDateField(field: DocumentExtValue): boolean {
               预览当前版本
             </el-button>
             <el-button v-if="access?.canDownload" size="small" @click="handleDownload(detail.currentFileId)">
+              下载当前版本
+            </el-button>
+          </template>
+          <!-- 还没发布过任何版本：显示最新那条版本记录并标明它的状态，别让草稿版看起来像已生效 -->
+          <template v-else-if="latestVersion">
+            <el-tag>{{ latestVersion.versionNo }}</el-tag>
+            <span class="current-version__file">{{ latestVersion.fileName || '（无文件）' }}</span>
+            <el-tag size="small" type="info">{{ docVersionStatusLabel(latestVersion.status) }}</el-tag>
+            <el-button v-if="access?.canUploadVersion" size="small" @click="openUploadVersion">上传新版本</el-button>
+            <el-button
+              v-if="access?.canPreview"
+              size="small"
+              @click="openPreview(latestVersion.fileId, latestVersion.fileName)"
+            >
+              预览当前版本
+            </el-button>
+            <el-button v-if="access?.canDownload" size="small" @click="handleDownload(latestVersion.fileId)">
               下载当前版本
             </el-button>
           </template>
