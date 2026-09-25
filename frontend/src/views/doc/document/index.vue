@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import {
   archiveDocument,
@@ -9,6 +9,7 @@ import {
   deleteDocument,
   enableDocument,
   getCategoryTree,
+  getDocument,
   listCategoryFields,
   listTags,
   listVersionRuleOptions,
@@ -47,6 +48,7 @@ import type {
 defineOptions({ name: 'DocDocumentIndex' })
 
 const router = useRouter()
+const route = useRoute()
 
 const loading = ref(false)
 const tableData = ref<DocumentRow[]>([])
@@ -75,7 +77,26 @@ const deptOptions = ref<Array<{ id: number; label: string }>>([])
 onMounted(async () => {
   await Promise.all([loadTree(), loadDeptOptions()])
   await loadDocuments()
+  await openEditFromQuery()
 })
+
+/**
+ * 详情页的「编辑数据」跳到本页并带 `?edit=<文档ID>`（编辑表单只在这一处维护，详情页不另做一套）。
+ *
+ * 打开后把这个参数摘掉：留着的话用户关掉抽屉再刷新页面，抽屉会自己又弹出来。
+ */
+async function openEditFromQuery(): Promise<void> {
+  const editId = Number(route.query.edit)
+  if (!Number.isInteger(editId) || editId <= 0) {
+    return
+  }
+  await router.replace({ path: route.path })
+  try {
+    await openEdit(editId)
+  } catch {
+    // 取不到文档（不存在或没有权限）：提示已由 axios 拦截器给出，不再打开抽屉
+  }
+}
 
 async function loadTree(): Promise<void> {
   try {
@@ -283,37 +304,37 @@ async function openCreate(): Promise<void> {
   await Promise.all([loadTagOptions(), loadVersionRuleOptions(), loadParentDocumentOptions()])
 }
 
-async function openEdit(row: DocumentRow): Promise<void> {
-  editingId.value = row.id
+/**
+ * 打开编辑抽屉：按文档 ID 取详情填表单。
+ *
+ * 从 ID 统一取一次详情，而不是"列表行 + 再补一次详情"：台账行上没有版本规则、标签、关键词、
+ * 描述这些字段（详情接口全都有），而详情页的「编辑数据」跳回来时手里也只有 ID。
+ */
+async function openEdit(id: number): Promise<void> {
+  const detail = await getDocument(id)
+  editingId.value = id
   drawerTitle.value = '编辑文档'
   Object.assign(form, {
-    docNo: row.docNo,
-    docName: row.docName,
-    drawingNo: row.drawingNo ?? '',
-    categoryId: row.categoryId,
-    deptId: row.deptId,
-    ownerUserId: row.ownerUserId,
-    versionRuleId: null,
-    tagIds: [],
-    parentDocumentId: row.parentDocumentId,
-    accessPolicy: row.accessPolicy,
-    confidentialityLevel: row.confidentialityLevel,
-    controlLevel: row.controlLevel,
-    sourceType: 1,
-    keywords: '',
-    description: '',
+    docNo: detail.docNo,
+    docName: detail.docName,
+    drawingNo: detail.drawingNo ?? '',
+    categoryId: detail.categoryId,
+    deptId: detail.deptId,
+    ownerUserId: detail.ownerUserId,
+    versionRuleId: detail.versionRuleId,
+    tagIds: (detail.tags ?? []).map((tag) => tag.id),
+    parentDocumentId: detail.parentDocumentId,
+    accessPolicy: detail.accessPolicy,
+    confidentialityLevel: detail.confidentialityLevel,
+    controlLevel: detail.controlLevel,
+    sourceType: detail.sourceType,
+    keywords: detail.keywords ?? '',
+    description: detail.description ?? '',
   })
   drawerVisible.value = true
   formRef.value?.clearValidate()
   flattenCategories()
   await Promise.all([loadTagOptions(), loadVersionRuleOptions(), loadParentDocumentOptions()])
-  // 编辑时补齐版本规则、标签、关键词与描述这些列表里没有的字段
-  const detail = await import('@/api/document').then((api) => api.getDocument(row.id))
-  form.versionRuleId = detail.versionRuleId
-  form.sourceType = detail.sourceType
-  form.keywords = detail.keywords ?? ''
-  form.description = detail.description ?? ''
-  form.tagIds = (detail.tags ?? []).map((tag) => tag.id)
 }
 
 /** 父级文档候选项：取最近的一批文档（父级关联只用于资料关联，不做全量搜索） */
@@ -605,7 +626,7 @@ function openDetail(row: DocumentRow): void {
         <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-permission="'doc:document:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-permission="'doc:document:edit'" link type="primary" @click="openEdit(row.id)">编辑</el-button>
             <el-button
               v-if="row.status === 3"
               v-permission="'doc:document:archive'"
