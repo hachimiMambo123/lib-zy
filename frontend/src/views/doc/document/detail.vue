@@ -643,8 +643,17 @@ function isDateField(field: DocumentExtValue): boolean {
             </el-table-column>
             <el-table-column label="操作" width="320" fixed="right">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openPreview(row.fileId, row.fileName)">预览</el-button>
-                <el-button link type="primary" @click="handleDownload(row.fileId)">下载</el-button>
+                <el-button
+                  v-if="access?.canPreview"
+                  link
+                  type="primary"
+                  @click="openPreview(row.fileId, row.fileName)"
+                >
+                  预览
+                </el-button>
+                <el-button v-if="access?.canDownload" link type="primary" @click="handleDownload(row.fileId)">
+                  下载
+                </el-button>
                 <el-button
                   v-if="access?.canUploadVersion && (row.status === 1 || row.status === 4) && row.fileUploadStatus === 2"
                   v-permission="'doc:document:submitApproval'"
