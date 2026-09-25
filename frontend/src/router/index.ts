@@ -24,7 +24,7 @@ const staticRoutes: RouteRecordRaw[] = [
     path: LOGIN_PATH,
     name: 'Login',
     component: () => import('@/views/login/index.vue'),
-    meta: { title: '登录', requiresAuth: false, hideInTabs: true },
+    meta: { title: '登录', hideInTabs: true },
   },
   {
     path: '/',
@@ -36,20 +36,20 @@ const staticRoutes: RouteRecordRaw[] = [
         path: 'home',
         name: 'Dashboard',
         component: () => import('@/views/dashboard/index.vue'),
-        meta: { title: '主页', icon: 'HomeFilled', requiresAuth: true },
+        meta: { title: '主页', icon: 'HomeFilled' },
       },
       {
         path: 'profile',
         name: 'Profile',
         component: () => import('@/views/profile/index.vue'),
-        meta: { title: '个人中心', icon: 'UserFilled', requiresAuth: true },
+        meta: { title: '个人中心', icon: 'UserFilled' },
       },
       // 文档详情与线上一样是框架级页面（从台账点进来，不进左侧菜单），因此固定注册在这里
       {
         path: 'doc/document-detail/:id',
         name: 'DocDocumentDetail',
         component: () => import('@/views/doc/document/detail.vue'),
-        meta: { title: '文档详情', icon: 'Document', requiresAuth: true },
+        meta: { title: '文档详情', icon: 'Document' },
       },
     ],
   },
@@ -57,7 +57,7 @@ const staticRoutes: RouteRecordRaw[] = [
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: () => import('@/views/error/404.vue'),
-    meta: { title: '页面不存在', requiresAuth: false, hideInTabs: true },
+    meta: { title: '页面不存在', hideInTabs: true },
   },
 ]
 
@@ -116,11 +116,17 @@ export function resetDynamicRoutes(): void {
  * 登录态与路由表是两件要先就位的事，顺序不能颠倒：
  *
  *   1. 登录页：已登录直接回主页（与线上一致），未登录放行；
- *   2. 未登录：受保护页面去登录页并带上原目标地址，登录后回跳；其余（404 等）放行；
+ *   2. 未登录：一律去登录页并带上原目标地址，登录后回跳；
  *   3. 已登录：**先**确保用户信息与菜单已加载、菜单路由已注册，再放行。
  *      这一步必须放在页面前置判断之前——刷新时当前地址可能是动态注册的菜单页面，
  *      它在路由表里还没出现，会先命中兜底 404；若此时直接放行，用户看到的就是 404 页。
  *      注册完路由后返回一次"重新解析当前地址"，页面才会正确命中。
+ *
+ * 第 2 步**不做例外**：业务路由是登录后按菜单注册的，没登录时它根本不在路由表里，会先落到兜底 404，
+ * 因此无法据此判断"这个地址到底存不存在"。早前的实现按路由 meta 上一个"是否需要登录"的标记放行兜底 404，
+ * 结果"退出登录后打开收藏的业务地址"看到的是 404 而不是登录页（2026-09-24 实测）；
+ * 那个标记已一并去掉，规则简化为一句：**除了登录页，未登录一律先去登录页**
+ * （地址真写错了，登录之后自然会看到 404，这个顺序也更符合直觉）。
  *
  * 换取失败（令牌失效、后端异常）时清掉本地登录态并回登录页：停在空白页或与"已登录访问登录页
  * 跳主页"的规则互相弹跳都更糟。
@@ -134,9 +140,7 @@ router.beforeEach(async (to) => {
   }
 
   if (!userStore.isLoggedIn) {
-    return to.meta.requiresAuth === false
-      ? true
-      : { path: LOGIN_PATH, query: { redirect: to.fullPath } }
+    return { path: LOGIN_PATH, query: { redirect: to.fullPath } }
   }
 
   try {
