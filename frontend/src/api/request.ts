@@ -27,6 +27,16 @@ export interface RequestOptions {
   silent?: boolean
 }
 
+/**
+ * 本次"会话失效"是否已经处理过。
+ *
+ * 令牌失效时页面上的请求会**成批** 401：路由守卫的 `loadSession` 并行拉用户信息与菜单，
+ * 文档详情页一进来就是 7 个请求，逐条各弹一次会连出几条一模一样的「登录状态已过期」。
+ * 因此按"一次失效只处理一次"来做：第一条负责提示与跳转，同一批里的其余各条静默失败
+ * （它们本来也要各自 reject 给调用方）。**有请求成功即认为登录态恢复正常**，下次失效重新提示。
+ */
+let sessionExpiredHandled = false
+
 const service = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   timeout: 30_000,
@@ -41,7 +51,11 @@ service.interceptors.request.use((config) => {
 })
 
 service.interceptors.response.use(
-  (response: AxiosResponse<ApiResponse<unknown>>) => response,
+  (response: AxiosResponse<ApiResponse<unknown>>) => {
+    // 有请求成功说明登录态是好的：把"已提示过会话失效"的标记复位，下次失效重新提示
+    sessionExpiredHandled = false
+    return response
+  },
   (error: AxiosError<ApiResponse<unknown>>) => {
     const status = error.response?.status
     const backendMessage = error.response?.data?.message
@@ -50,8 +64,11 @@ service.interceptors.response.use(
 
     if (status === UNAUTHORIZED_STATUS) {
       const message = backendMessage || '登录状态已失效，请重新登录'
-      ElMessage.error(message)
-      redirectToLogin()
+      if (!sessionExpiredHandled) {
+        sessionExpiredHandled = true
+        ElMessage.error(message)
+        redirectToLogin()
+      }
       return Promise.reject(new Error(message))
     }
 
