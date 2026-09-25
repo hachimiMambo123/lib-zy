@@ -266,14 +266,19 @@ class RuleApiTest {
                 "targetType", 2, "targetId", DOCUMENT_ID,
                 "subjectType", 1, "subjectId", 1,
                 "canView", 1, "canApprove", 1), operatorToken, HttpStatus.OK);
-        assertThat(documentRule.path("data").asLong()).isPositive();
+        long documentRuleId = documentRule.path("data").asLong();
+        assertThat(documentRuleId).isPositive();
 
-        JsonNode page = get("/api/doc/permission-rules?pageNum=1&pageSize=10", operatorToken, HttpStatus.OK)
+        // 不假设全库只有本用例建的两条规则（本地库里常有手工调试留下的数据）：
+        // 这里只断言"刚建的两条都在列表里"，条数交给下面按目标筛的查询断言
+        JsonNode page = get("/api/doc/permission-rules?pageNum=1&pageSize=100", operatorToken, HttpStatus.OK)
                 .path("data");
-        assertThat(page.path("total").asLong()).isEqualTo(2);
+        assertThat(page.path("records").findValuesAsText("id"))
+                .contains(String.valueOf(categoryRuleId), String.valueOf(documentRuleId));
 
-        JsonNode documentOnly = get("/api/doc/permission-rules?pageNum=1&pageSize=10&targetType=2", operatorToken,
-                HttpStatus.OK).path("data");
+        // 按"目标类型 + 目标"筛：只应命中本用例建在自己文档上的那一条
+        JsonNode documentOnly = get("/api/doc/permission-rules?pageNum=1&pageSize=100&targetType=2&targetId="
+                + DOCUMENT_ID, operatorToken, HttpStatus.OK).path("data");
         assertThat(documentOnly.path("total").asLong()).isEqualTo(1);
         JsonNode row = documentOnly.path("records").get(0);
         assertThat(row.path("targetName").asText()).isEqualTo("规则测试文档");
