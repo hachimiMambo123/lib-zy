@@ -332,7 +332,8 @@ async function handleDelete(): Promise<void> {
 
       <el-descriptions v-if="detail" v-loading="detailLoading" :column="2" border>
         <el-descriptions-item label="部门编码">{{ detail.deptCode || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="上级部门">{{ detail.parentName || '0' }}</el-descriptions-item>
+        <!-- 顶级部门的 parentId 是 0、parentName 为空：与同排其它字段一样显示 '-'，不显示裸的 0 -->
+        <el-descriptions-item label="上级部门">{{ detail.parentName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="负责人">{{ detail.leaderName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="排序">{{ detail.sortNo }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ statusLabel(detail.status) }}</el-descriptions-item>
