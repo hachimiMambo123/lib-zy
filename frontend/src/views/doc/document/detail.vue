@@ -210,14 +210,22 @@ async function loadExtFields(): Promise<void> {
   }
 }
 
+/**
+ * 标签页签的候选项：没有 `doc:tag:view` 时列表留空、绑定控件照常显示，不弹权限提示
+ * （这是页面自动拉取的辅助数据，提示只会让人以为整页坏了）。
+ */
 async function loadTags(): Promise<void> {
-  tags.value = await listTags().catch(() => [])
+  tags.value = await listTags({ silent: true }).catch(() => [])
   boundTagIds.value = (detail.value?.tags ?? []).map((tag) => tag.id)
 }
 
+/** 权限页签的规则表：同上，没有 `doc:permission:view` 时静默显示空表 */
 async function loadRules(): Promise<void> {
   try {
-    const result = await pagePermissionRules({ pageNum: 1, pageSize: 100, targetType: 2, targetId: documentId.value })
+    const result = await pagePermissionRules(
+      { pageNum: 1, pageSize: 100, targetType: 2, targetId: documentId.value },
+      { silent: true },
+    )
     rules.value = result.records
   } catch {
     rules.value = []
@@ -229,14 +237,15 @@ async function loadLogs(): Promise<void> {
   accessLogs.value = await listDocumentAccessLogs(documentId.value).catch(() => [])
 }
 
+/** 编辑抽屉里的版本规则下拉：同上，没有 `doc:versionRule:view` 时留空 */
 async function loadVersionRuleOptions(): Promise<void> {
-  versionRuleOptions.value = await listVersionRuleOptions().catch(() => [])
+  versionRuleOptions.value = await listVersionRuleOptions({ silent: true }).catch(() => [])
 }
 
 /** 审批流程页签：指定版本时看那个版本，未指定时服务端给出当前版本 */
 async function loadApprovalFlow(): Promise<void> {
   try {
-    const flow = await getDocumentApprovalFlow(documentId.value, approvalVersionId.value)
+    const flow = await getDocumentApprovalFlow(documentId.value, approvalVersionId.value, { silent: true })
     approvalFlow.value = flow
     approvalVersionId.value = flow.versionId
   } catch {

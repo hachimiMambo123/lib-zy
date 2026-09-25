@@ -98,17 +98,22 @@ async function openEditFromQuery(): Promise<void> {
   }
 }
 
+/**
+ * 左侧「分类目录」面板：没有 `doc:category:view` 的账号取不到分类树，面板留空即可——
+ * 这是页面自动拉取的辅助数据，不该在用户没做任何操作时弹权限提示（2026-09-24 实测）。
+ */
 async function loadTree(): Promise<void> {
   try {
-    categoryTree.value = await getCategoryTree()
+    categoryTree.value = await getCategoryTree({ silent: true })
   } catch {
     categoryTree.value = []
   }
 }
 
+/** 部门筛选项：同上，没有部门查看权限时下拉留空 */
 async function loadDeptOptions(): Promise<void> {
   try {
-    const tree = await getDeptTree()
+    const tree = await getDeptTree({ silent: true })
     const flat: Array<{ id: number; label: string }> = []
     const walk = (nodes: typeof tree, depth: number): void => {
       for (const node of nodes) {

@@ -31,7 +31,7 @@ import type {
 import type {
  Tag, TagPayload } from '@/types/document-config'
 import type { ApprovalFlow, SubmitApprovalPayload } from '@/types/workflow'
-import { del, get, post, put } from '@/api/request'
+import { del, get, post, put, type RequestOptions } from '@/api/request'
 
 /**
  * 文档中心接口（模块四：分类与扩展字段）。
@@ -43,9 +43,14 @@ import { del, get, post, put } from '@/api/request'
 
 /* ------------------------------- 分类 ------------------------------- */
 
-/** 分类树（含停用分类） */
-export function getCategoryTree(): Promise<CategoryNode[]> {
-  return get<CategoryNode[]>('/doc/categories/tree')
+/**
+ * 分类树（含停用分类）。
+ *
+ * `options` 里可以传 `silent`：台账左侧的「分类目录」面板是自动拉取的辅助数据，
+ * 没有 `doc:category:view` 的账号取不到时面板留空即可，不必弹权限提示。
+ */
+export function getCategoryTree(options?: RequestOptions): Promise<CategoryNode[]> {
+  return get<CategoryNode[]>('/doc/categories/tree', undefined, options)
 }
 
 /** 分类详情 */
@@ -160,16 +165,23 @@ export function deleteVersionRule(id: number): Promise<void> {
   return del<void>(`/doc/version-rules/${id}`)
 }
 
-/** 版本规则下拉项（分类编辑时绑定默认规则用） */
-export function listVersionRuleOptions(): Promise<VersionRuleOption[]> {
-  return get<VersionRuleOption[]>('/doc/version-rules/options')
+/**
+ * 版本规则下拉项（分类编辑、文档编辑抽屉里绑定默认规则用）。
+ *
+ * `silent` 用于文档详情页这类自动拉取辅助数据的地方（没有 `doc:versionRule:view` 时下拉留空）。
+ */
+export function listVersionRuleOptions(options?: RequestOptions): Promise<VersionRuleOption[]> {
+  return get<VersionRuleOption[]>('/doc/version-rules/options', undefined, options)
 }
 
 /* ---------------------------- 权限规则（集中维护） ---------------------------- */
 
-/** 权限规则分页查询（按目标类型与目标筛选） */
-export function pagePermissionRules(query: PermissionRuleQuery): Promise<PageResult<PermissionRule>> {
-  return get<PageResult<PermissionRule>>('/doc/permission-rules', { ...query })
+/** 权限规则分页查询（按目标类型与目标筛选）；`silent` 用于详情页自动拉取时静默降级 */
+export function pagePermissionRules(
+  query: PermissionRuleQuery,
+  options?: RequestOptions,
+): Promise<PageResult<PermissionRule>> {
+  return get<PageResult<PermissionRule>>('/doc/permission-rules', { ...query }, options)
 }
 
 /** 目标候选项：1分类 2文档 */
@@ -295,9 +307,22 @@ export function submitDocumentApproval(
   return post<number>(`/doc/documents/${id}/versions/${versionId}/submit-approval`, payload)
 }
 
-/** 文档详情「审批流程」页签：版本筛选 + 审批状态 / 流程名称 / 当前节点 + 节点表 */
-export function getDocumentApprovalFlow(id: number, versionId?: number | null): Promise<ApprovalFlow> {
-  return get<ApprovalFlow>(`/doc/documents/${id}/approval-flow`, versionId ? { versionId } : undefined)
+/**
+ * 文档详情「审批流程」页签：版本筛选 + 审批状态 / 流程名称 / 当前节点 + 节点表。
+ *
+ * 该接口要 `doc:document:viewHistory`；详情页把它当辅助数据自动拉取，取不到时页签显示空态，
+ * 因此这里支持 `silent`（不要为它弹一条权限提示）。
+ */
+export function getDocumentApprovalFlow(
+  id: number,
+  versionId?: number | null,
+  options?: RequestOptions,
+): Promise<ApprovalFlow> {
+  return get<ApprovalFlow>(
+    `/doc/documents/${id}/approval-flow`,
+    versionId ? { versionId } : undefined,
+    options,
+  )
 }
 
 /** 文档的扩展字段与值 */
@@ -322,9 +347,14 @@ export function listDocumentAccessLogs(id: number, limit = 50): Promise<AccessLo
 
 /* ------------------------------- 标签管理 ------------------------------- */
 
-/** 标签列表（带使用量） */
-export function listTags(): Promise<Tag[]> {
-  return get<Tag[]>('/doc/tags')
+/**
+ * 标签列表（带使用量）。
+ *
+ * 标签管理页与编辑抽屉里由用户主动打开，保持默认的失败提示；
+ * 文档详情页的「标签」页签是自动拉取的辅助数据，那里传 `silent`。
+ */
+export function listTags(options?: RequestOptions): Promise<Tag[]> {
+  return get<Tag[]>('/doc/tags', undefined, options)
 }
 
 /** 新增标签 */

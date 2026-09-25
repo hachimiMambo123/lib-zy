@@ -17,7 +17,7 @@ import type {
   UserQuery,
   UserRow,
 } from '@/types/system'
-import { del, get, post, put } from '@/api/request'
+import { del, get, post, put, type RequestOptions } from '@/api/request'
 
 /**
  * 系统管理接口（模块三）。
@@ -87,9 +87,14 @@ export function importUsers(file: File): Promise<UserImportResult> {
 
 /* ------------------------------- 部门管理 ------------------------------- */
 
-/** 部门树（含停用部门） */
-export function getDeptTree(): Promise<DeptNode[]> {
-  return get<DeptNode[]>('/system/depts/tree')
+/**
+ * 部门树（含停用部门）。
+ *
+ * `silent` 供文档台账这类"顺手展开部门下拉"的地方用：没有部门查看权限时下拉留空即可，
+ * 不必在用户没做任何操作时就弹一条权限提示。
+ */
+export function getDeptTree(options?: RequestOptions): Promise<DeptNode[]> {
+  return get<DeptNode[]>('/system/depts/tree', undefined, options)
 }
 
 /** 部门详情 */
