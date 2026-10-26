@@ -125,7 +125,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 唯一索引冲突。表结构里 uk_ 开头的唯一索引是并发兜底手段（见 AGENTS.md 第 6 节），
+     * 唯一索引冲突。表结构里 uk_ 开头的唯一索引是并发兜底手段（见 ），
      * 命中时说明并发写入撞车或业务上重复，按冲突返回而不是 500。
      */
     @ExceptionHandler(DuplicateKeyException.class)

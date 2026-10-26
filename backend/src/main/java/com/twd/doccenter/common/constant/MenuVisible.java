@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 菜单可见性字典：{@code sys_menu.visible}（AGENTS.md 第 6 节）。
+ * 菜单可见性字典：{@code sys_menu.visible}。
  *
  * <p>隐藏的菜单仍参与权限校验（其权限标识照常下发），只是不出现在左侧导航里。
  */

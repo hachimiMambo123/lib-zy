@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 分类自定义字段定义（{@code doc_category_field}）。
  *
- * <p>两条硬约束（AGENTS.md 第 6 节 + 表结构）：
+ * <p>两条约束：
  * <ul>
  *   <li>{@code field_code} <b>全局唯一</b>且创建后不可修改——它同时是文档扩展字段值
  *       （{@code doc_document_ext}）对外可识别的键；</li>

@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  *
  * <p>标签名全局唯一；删除标签前要确认没有文档还在用它（需求 M05-017）。
  *
- * <p>线上「新增标签」抽屉里还有「标签编码」一项，但结构定义（{@code doc_center.sql}）里
+ * <p>「新增标签」抽屉里还有「标签编码」一项，但结构定义（{@code doc_center.sql}）里
  * {@code doc_tag} 没有对应列，按"结构以结构定义为准"不实现该字段。
  */
 @Data

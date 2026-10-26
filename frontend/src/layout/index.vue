@@ -1,49 +1,60 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Aim, Expand, Fold, FullScreen, Refresh } from '@element-plus/icons-vue'
 
 import SideMenu from '@/layout/components/SideMenu.vue'
 import TabsBar from '@/layout/components/TabsBar.vue'
 import UserMenu from '@/layout/components/UserMenu.vue'
+import { HOME_PATH } from '@/router'
+import { usePermissionStore } from '@/stores/permission'
 import { useTabsStore } from '@/stores/tabs'
+import type { MenuTreeItem } from '@/types/menu'
 
-/**
- * 统一布局：顶部标题栏 + 左侧菜单 + 顶部多标签 + 中间工作区。
- *
- * 结构与配色对照线上系统：深色侧栏（#2d4362，选中项 #3badf0），
- * 标题栏左侧是系统名、右侧是当前登录人；工作区底色 #eef3f8。
- *
- * 侧栏可折叠成 48px 的图标条（宽度与按钮位置对照线上实测）。折叠状态只放在内存里，
- * 刷新后回到展开——线上也没有持久化（实测 localStorage 里只有权限码、菜单、用户与路由历史）。
- *
- * 标题栏右侧的图标：线上是"刷新 / 通知 / 全屏"三个（`arco-icon-loop`、
- * `arco-icon-notification` 带角标、`arco-icon-fullscreen`）。本项目实现了刷新与全屏；
- * **通知不做**：本项目 26 张在用表里没有任何通知表，线上那个角标大概率来自本期不做的
- * 审批平台（外呼审批与回调），不凭空加表（见 `docs/待办清单.md`）。
- */
 const appTitle = import.meta.env.VITE_APP_TITLE
+const route = useRoute()
 const router = useRouter()
 const tabsStore = useTabsStore()
+const permissionStore = usePermissionStore()
+const { menuTree } = storeToRefs(permissionStore)
 const { cachedViews } = storeToRefs(tabsStore)
 
-/** 侧栏是否折叠成图标条 */
 const collapsed = ref(false)
-
-/** 是否处于浏览器全屏：按 Esc 退出时图标也要跟着变回来，所以要监听事件而不是只改自己的状态 */
 const isFullscreen = ref(document.fullscreenElement !== null)
 
-/**
- * 顶部多标签接着上次的会话：本组件 setup 时路由表已经按当前登录人注册完
- * （路由守卫里做的，会先于组件渲染完成），所以这里能直接判断"路径还有没有效"。
- *
- * **必须在 setup 里同步做，不能挪到 onMounted**：子组件 TabsBar 会在自己的 setup 里
- * 登记当前页标签，而标签列表的持久化是 watch 出来的——晚一步恢复，历史就会被
- * "只有当前页"的列表覆盖掉（这是实测踩到的）。
- * keep 只恢复"路由表里还有"的路径：上次能看、这次没权限的页面不会留下打不开的标签。
- */
+const currentTitle = computed(() => {
+  if (route.path === HOME_PATH) {
+    return '数据总览'
+  }
+  return typeof route.meta.title === 'string' ? route.meta.title : '工作台'
+})
+
+const currentIcon = computed(() =>
+  typeof route.meta.icon === 'string' ? route.meta.icon : 'Document',
+)
+
+const breadcrumb = computed<string[]>(() => {
+  if (route.path === HOME_PATH) {
+    return ['工作台']
+  }
+  if (route.path === '/profile') {
+    return ['账户']
+  }
+  if (route.name === 'DocDocumentDetail') {
+    return ['文档管理', '文档台账', '文档详情']
+  }
+  const path = findMenuPath(menuTree.value, route.path)
+  return path.length ? path : ['图文档']
+})
+
+const todayText = computed(() => {
+  const now = new Date()
+  const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()]
+  return `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · 星期${week}`
+})
+
 tabsStore.restore((path) => router.getRoutes().some((item) => item.path === path))
 
 onMounted(() => {
@@ -54,11 +65,25 @@ onUnmounted(() => {
   document.removeEventListener('fullscreenchange', syncFullscreenState)
 })
 
+function findMenuPath(menus: MenuTreeItem[], path: string): string[] {
+  for (const menu of menus) {
+    if (menu.path === path) {
+      return [menu.menuName]
+    }
+    if (menu.children?.length) {
+      const childPath = findMenuPath(menu.children, path)
+      if (childPath.length) {
+        return [menu.menuName, ...childPath]
+      }
+    }
+  }
+  return []
+}
+
 function syncFullscreenState(): void {
   isFullscreen.value = document.fullscreenElement !== null
 }
 
-/** 刷新：整页重新加载，当前页的数据随之重取（线上这个图标点了没有可观察的变化，按"刷新"实现） */
 function handleRefresh(): void {
   window.location.reload()
 }
@@ -71,47 +96,31 @@ async function handleToggleFullscreen(): Promise<void> {
       await document.documentElement.requestFullscreen()
     }
   } catch {
-    // 浏览器策略不允许（例如嵌在 iframe 里）时给一句明确提示，不留无反应的按钮
     ElMessage.warning('当前浏览器环境不允许切换全屏')
   }
 }
 </script>
 
 <template>
-  <div class="app-layout">
-    <header class="app-layout__header">
-      <div class="app-layout__brand">
-        <span class="app-layout__logo">图</span>
-        <h1 class="app-layout__title">{{ appTitle }}</h1>
+  <div class="app-shell">
+    <aside class="app-sidebar" :class="{ 'app-sidebar--collapsed': collapsed }">
+      <div class="brand">
+        <div class="brand__mark">图</div>
+        <div v-show="!collapsed" class="brand__text">
+          <strong>图文档</strong>
+          <span>DOCUMENT CONTROL</span>
+        </div>
       </div>
-      <div class="app-layout__actions">
-        <button
-          class="app-layout__tool"
-          type="button"
-          title="刷新"
-          aria-label="刷新"
-          @click="handleRefresh"
-        >
-          <el-icon><Refresh /></el-icon>
-        </button>
-        <button
-          class="app-layout__tool"
-          type="button"
-          :title="isFullscreen ? '退出全屏' : '全屏'"
-          :aria-label="isFullscreen ? '退出全屏' : '全屏'"
-          @click="handleToggleFullscreen"
-        >
-          <el-icon><component :is="isFullscreen ? Aim : FullScreen" /></el-icon>
-        </button>
-        <UserMenu />
-      </div>
-    </header>
 
-    <div class="app-layout__main">
-      <aside class="app-layout__sidebar" :class="{ 'app-layout__sidebar--collapsed': collapsed }">
-        <SideMenu :collapsed="collapsed" />
+      <SideMenu :collapsed="collapsed" />
+
+      <div class="app-sidebar__footer">
+        <div v-if="!collapsed" class="app-sidebar__meta">
+          <span>{{ appTitle }}</span>
+          <span class="app-sidebar__version">V 1.0</span>
+        </div>
         <button
-          class="app-layout__collapse"
+          class="app-sidebar__collapse"
           type="button"
           :title="collapsed ? '展开菜单' : '折叠菜单'"
           :aria-label="collapsed ? '展开菜单' : '折叠菜单'"
@@ -119,158 +128,366 @@ async function handleToggleFullscreen(): Promise<void> {
         >
           <el-icon><component :is="collapsed ? Expand : Fold" /></el-icon>
         </button>
-      </aside>
+      </div>
+    </aside>
 
-      <section class="app-layout__body">
-        <TabsBar />
-        <main class="app-layout__content">
-          <router-view v-slot="{ Component, route: currentRoute }">
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="app-topbar__heading">
+          <div class="app-topbar__eyebrow">
+            <span v-for="(item, index) in breadcrumb" :key="item">
+              <span v-if="index > 0" class="app-topbar__slash">/</span>{{ item }}
+            </span>
+          </div>
+          <h1 class="app-topbar__title">
+            <span class="app-topbar__icon">
+              <el-icon><component :is="currentIcon" /></el-icon>
+            </span>
+            {{ currentTitle }}
+          </h1>
+        </div>
+
+        <div class="app-topbar__actions">
+          <span class="app-topbar__date">{{ todayText }}</span>
+          <button class="app-topbar__tool" type="button" title="刷新" aria-label="刷新" @click="handleRefresh">
+            <el-icon><Refresh /></el-icon>
+          </button>
+          <button
+            class="app-topbar__tool"
+            type="button"
+            :title="isFullscreen ? '退出全屏' : '全屏'"
+            :aria-label="isFullscreen ? '退出全屏' : '全屏'"
+            @click="handleToggleFullscreen"
+          >
+            <el-icon><component :is="isFullscreen ? Aim : FullScreen" /></el-icon>
+          </button>
+          <span class="app-topbar__divider"></span>
+          <UserMenu />
+        </div>
+      </header>
+
+      <TabsBar />
+
+      <main class="app-workspace">
+        <router-view v-slot="{ Component, route: currentRoute }">
+          <transition name="workspace" mode="out-in">
             <keep-alive :include="cachedViews">
               <component :is="Component" :key="currentRoute.path" />
             </keep-alive>
-          </router-view>
-        </main>
-      </section>
+          </transition>
+        </router-view>
+      </main>
     </div>
   </div>
 </template>
 
 <style scoped>
-.app-layout {
+.app-shell {
   display: flex;
-  flex-direction: column;
   height: 100%;
-  background-color: #eef3f8;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--paper-100);
 }
 
-.app-layout__header {
+.app-sidebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: 238px;
+  background:
+    linear-gradient(180deg, rgb(255 253 249 / 92%) 0%, rgb(247 242 232 / 96%) 100%),
+    var(--paper-100);
+  border-right: 1px solid var(--line);
+  transition: width 0.2s ease;
+}
+
+.app-sidebar::after {
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  width: 1px;
+  content: '';
+  background: linear-gradient(180deg, transparent, var(--line-strong) 18%, var(--line-strong) 82%, transparent);
+  opacity: 0.55;
+}
+
+.app-sidebar--collapsed {
+  width: 76px;
+}
+
+.brand {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  align-items: center;
+  height: 82px;
+  padding: 0 20px;
+  overflow: hidden;
+}
+
+.brand__mark {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  color: #fdf8ef;
+  background: var(--ink-900);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%), 0 10px 18px -12px rgb(23 36 31 / 70%);
+}
+
+.brand__mark::after {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: var(--accent-500);
+  border: 1px solid var(--paper-50);
+  border-radius: 50%;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.brand__text strong {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink-950);
+}
+
+.brand__text span {
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  color: var(--ink-400);
+}
+
+.app-sidebar__footer {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  height: 48px;
-  padding: 0 16px;
-  background-color: #ffffff;
-}
-
-.app-layout__brand {
-  display: flex;
-  align-items: center;
   gap: 8px;
+  padding: 14px 16px 18px;
 }
 
-.app-layout__logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #ffffff;
-  background-color: var(--el-color-primary);
-  border-radius: 4px;
-}
-
-.app-layout__title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--el-color-primary);
-}
-
-.app-layout__main {
+.app-sidebar__meta {
   display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.app-layout__sidebar {
-  display: flex;
-  flex: 0 0 auto;
   flex-direction: column;
-  width: 200px;
-  overflow: hidden;
-  background-color: #2d4362;
-  /*
-    这里刻意不加 width 过渡：侧栏宽度只由宽度属性决定，折叠立即生效。
-    线上有约 0.2s 的过渡动画，但过渡要靠渲染帧推进，在渲染被节流的浏览器里
-    会停在中间值不动（表现为"点了折叠但侧栏还是宽的"），可靠比动画重要。
-    同理 el-menu 的 collapse-transition 也关掉了（见 SideMenu.vue）。
-  */
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ink-400);
+  white-space: nowrap;
 }
 
-/* 折叠后只剩图标条：48px，与线上实测一致 */
-.app-layout__sidebar--collapsed {
-  width: 48px;
+.app-sidebar__version {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
 }
 
-/*
-  折叠按钮：与线上一致——32×32、无底色、白色图标，贴在侧栏底部、距下沿 8px。
-  右边距 8px 在两种宽度下都对：展开时靠右（200-8-32=160），折叠后正好居中（48-8-32=8）。
-*/
-.app-layout__collapse {
+.app-sidebar__collapse {
   display: flex;
   flex: 0 0 auto;
-  align-self: flex-end;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin: 0 8px 8px 0;
-  padding: 0;
-  font-size: 18px;
-  color: #ffffff;
-  cursor: pointer;
-  background-color: transparent;
-  border: none;
-  border-radius: 4px;
-}
-
-.app-layout__collapse:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-}
-
-.app-layout__actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/*
-  标题栏右侧的工具图标（刷新 / 全屏）：对照线上——16px 图标、无底色、深灰；
-  这里给 32px 的点击区（比图标大一圈，好点），悬停变主色加一层浅底。
-*/
-.app-layout__tool {
-  display: flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
   padding: 0;
-  font-size: 16px;
-  color: var(--el-text-color-regular);
+  font-size: 15px;
+  color: var(--ink-500);
   cursor: pointer;
-  background-color: transparent;
-  border: none;
-  border-radius: 4px;
+  background: var(--paper-50);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
 }
 
-.app-layout__tool:hover {
-  color: var(--el-color-primary);
-  background-color: var(--el-fill-color-light);
+.app-sidebar__collapse:hover {
+  color: var(--accent-600);
+  background: var(--accent-100);
+  border-color: var(--accent-200);
 }
 
-.app-layout__body {
+.app-sidebar--collapsed .app-sidebar__footer {
+  justify-content: center;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.app-main {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  background:
+    radial-gradient(circle at 88% -10%, rgb(188 98 64 / 8%), transparent 34%),
+    radial-gradient(circle at 4% 104%, rgb(56 100 84 / 8%), transparent 30%),
+    var(--paper-100);
 }
 
-.app-layout__content {
+.app-topbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 82px;
+  padding: 0 28px;
+  border-bottom: 1px solid rgb(214 203 184 / 55%);
+}
+
+.app-topbar__heading {
+  min-width: 0;
+}
+
+.app-topbar__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ink-400);
+}
+
+.app-topbar__slash {
+  margin-right: 7px;
+  color: var(--ink-200);
+}
+
+.app-topbar__date {
+  flex: 0 0 auto;
+  margin-right: 10px;
+  padding-right: 14px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink-400);
+  white-space: nowrap;
+  border-right: 1px solid var(--line-strong);
+}
+
+.app-topbar__title {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 14px 0 0;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--ink-950);
+}
+
+.app-topbar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+  color: var(--accent-600);
+  background: var(--accent-100);
+  border-radius: 8px;
+}
+
+.app-topbar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  align-items: center;
+}
+
+.app-topbar__tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 15px;
+  color: var(--ink-500);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.app-topbar__tool:hover {
+  color: var(--accent-600);
+  background: var(--accent-100);
+}
+
+.app-topbar__divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 8px;
+  background: var(--line-strong);
+}
+
+.app-workspace {
   flex: 1;
-  padding: 12px;
+  min-height: 0;
+  padding: 20px 28px 30px;
   overflow: auto;
+}
+
+@media (max-width: 1100px) {
+  .app-topbar {
+    padding: 0 20px;
+  }
+
+  .app-workspace {
+    padding: 18px 20px 24px;
+  }
+
+  .app-topbar__date {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .app-sidebar {
+    width: 76px;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand__text,
+  .app-sidebar__meta {
+    display: none;
+  }
+
+  .app-topbar__date {
+    display: none;
+  }
 }
 </style>

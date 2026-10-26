@@ -24,7 +24,7 @@ import { del, get, post, put, type RequestOptions } from '@/api/request'
  *
  * 路径口径：统一前缀 /api（axios 的 baseURL），本文件里的 url 都是相对该前缀的路径。
  * 授权口径：每个接口对应一个权限标识，取值与 sys_menu.permission_code 一致
- * （见 docs/页面清单.md 第 2 节）；权限校验在服务端，前端只控制按钮显隐。
+ * ；权限校验在服务端，前端只控制按钮显隐。
  */
 
 /* ------------------------------- 用户管理 ------------------------------- */

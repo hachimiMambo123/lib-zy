@@ -17,7 +17,7 @@ import type { DeptDetail, DeptNode } from '@/types/system'
 /**
  * 部门管理（需求 M03-009 ~ M03-012）。
  *
- * 结构与交互对照线上系统 /deptManagement：
+ * 页面结构：
  *   - 左侧「部门树」卡片：新增部门、刷新两个按钮 + 部门树；
  *   - 右侧信息区：部门编码、上级部门、负责人、排序、状态、更新时间、备注，
  *     底部四个操作：新增下级、编辑、停用/启用、删除；
@@ -121,7 +121,7 @@ const rules: FormRules = {
   deptCode: [{ max: 64, message: '部门编码长度不能超过 64 个字符', trigger: 'blur' }],
 }
 
-/** 上级部门下拉：扁平展示全部部门（与线上同为下拉选择） */
+/** 上级部门下拉：扁平展示全部部门（使用下拉选择） */
 const deptFlatOptions = computed(() => {
   const flat: Array<{ id: number; label: string }> = []
   const walk = (nodes: DeptNode[], depth: number): void => {
@@ -136,12 +136,12 @@ const deptFlatOptions = computed(() => {
   return flat
 })
 
-/** 新增顶级部门（线上「新增部门」按钮） */
+/** 新增顶级部门（「新增部门」按钮） */
 function openCreateTop(): void {
   openCreate(null, '新增部门')
 }
 
-/** 新增下级（线上右侧信息区的「新增下级」按钮） */
+/** 新增下级（系统右侧信息区的「新增下级」按钮） */
 function openCreateChild(): void {
   if (selectedId.value === null) {
     return
@@ -396,21 +396,56 @@ async function handleDelete(): Promise<void> {
 <style scoped>
 .dept-page {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  gap: 16px;
+  align-items: stretch;
+  min-height: 0;
 }
 
 .dept-page__tree {
+  display: flex;
+  max-height: calc(100vh - 174px);
   flex: 0 0 280px;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .dept-page__detail {
+  display: flex;
+  max-height: calc(100vh - 174px);
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+}
+
+.dept-page__tree :deep(.el-card__body),
+.dept-page__detail :deep(.el-card__body) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 1180px) {
+  .dept-page {
+    display: block;
+    height: auto;
+  }
+
+  .dept-page__tree {
+    max-height: 320px;
+    margin-bottom: 12px;
+  }
+
+  .dept-page__detail {
+    min-height: 420px;
+  }
 }
 
 .card-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
@@ -422,6 +457,7 @@ async function handleDelete(): Promise<void> {
 
 .card-header__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

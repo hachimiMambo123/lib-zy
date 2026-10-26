@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 版本状态字典：{@code doc_version.status}（AGENTS.md 第 6 节）。
+ * 版本状态字典：{@code doc_version.status}。
  *
  * <p>上传初始版本后是草稿；发布（本地审批通过或免审直发）后是已发布；
  * 被驳回置「已驳回」由模块七写入；作废版本在本模块处理。

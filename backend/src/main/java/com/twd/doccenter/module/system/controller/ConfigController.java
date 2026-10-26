@@ -23,9 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 系统配置接口（需求 M03-020 ~ M03-022）。
  *
- * <p>权限标识与线上按钮一致：查看 {@code system:config:view}、新增 {@code system:config:add}、
+ * <p>权限标识与按钮一致：查看 {@code system:config:view}、新增 {@code system:config:add}、
  * 编辑 {@code system:config:edit}、删除 {@code system:config:delete}。
- * 配置没有独立的启停接口，状态在编辑里改（与线上一致）。
+ * 配置没有独立的启停接口，状态在编辑里改（保持一致）。
  */
 @RestController
 @RequestMapping("/api/system/configs")

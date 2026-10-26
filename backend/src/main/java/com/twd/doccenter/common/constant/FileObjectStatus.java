@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 文件对象上传状态字典：{@code doc_file_object.upload_status}（AGENTS.md 第 6 节）。
+ * 文件对象上传状态字典：{@code doc_file_object.upload_status}。
  *
  * <p>注意与 {@link FileUploadStatus}（{@code doc_version.file_upload_status}，四态）区分：
  * 本字典是"这个对象在存储里是否存在"的两态结果。

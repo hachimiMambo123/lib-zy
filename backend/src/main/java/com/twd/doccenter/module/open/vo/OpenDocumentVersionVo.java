@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * <ul>
  *   <li>{@code downloadUrl}：原文件的下载链接，一定给（文档能出现在结果里就说明原文件上传成功）；</li>
  *   <li>{@code previewUrl}：只在浏览器能直接渲染的格式（PDF / 图片 / 纯文本）上给，其余为 {@code null}，
- *       调用方据 {@code previewable} 判断——不做服务端格式转换（见 {@code docs/待办清单.md}）。</li>
+ *       调用方据 {@code previewable} 判断——不做服务端格式转换。</li>
  * </ul>
  */
 @Data

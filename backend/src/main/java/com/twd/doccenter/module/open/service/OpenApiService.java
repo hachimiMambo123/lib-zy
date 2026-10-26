@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 /**
  * 开放接口的查询实现（需求 M11-001、M11-002、M11-004）。
  *
- * <p>四条约束（AGENTS.md 第 7 节「开放接口」+ 需求 M11 的业务规则）：
+ * <p>四条约束：
  * <ol>
  *   <li><b>免登录</b>：路径 {@code /open/api/**} 在放行清单里，不做身份校验、也不判断文档访问策略，
  *       靠网络访问控制限定调用范围——**不要擅自加鉴权**；</li>
@@ -100,7 +100,7 @@ public class OpenApiService {
             nodes.put(category.getId(), node);
         }
 
-        // 按 parent_id 挂树：启用分类的祖先链一定也是启用的（口径见 docs/待办清单.md 第 37 条），
+        // 按 parent_id 挂树：启用分类的祖先链一定也是启用的，
         // 因此挂不上父节点的只可能是数据被改坏，按根节点挂出，宁可显示在顶层也不静默丢掉
         List<OpenCategoryNodeVo> roots = new ArrayList<>();
         for (DocCategory category : categories) {

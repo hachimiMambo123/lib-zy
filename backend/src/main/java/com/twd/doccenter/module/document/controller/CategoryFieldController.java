@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * 分类扩展字段接口（需求 M04-007 ~ M04-009）。
  *
- * <p>权限标识取线上「分类管理」页的「分类自定义字段配置」按钮：{@code doc:category:fieldConfig}。
+ * <p>权限标识取「分类管理」页的「分类自定义字段配置」按钮：{@code doc:category:fieldConfig}。
  * 编辑 / 启停 / 删除只对<b>本级</b>字段生效，继承来的字段由 service 拒绝。
  */
 @RestController

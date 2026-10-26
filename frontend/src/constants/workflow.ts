@@ -1,7 +1,7 @@
 /**
  * 审批流程（模块七）的字典与文案。
  *
- * 取值与后端常量一一对应（AGENTS.md 第 6 节的状态字典），前后端不各造一套码值。
+ * 取值与后端常量一一对应，前后端不各造一套码值。
  */
 
 /** wf_approval_task.task_status：1待处理 2已通过 3已驳回 4已转交 5已撤回 6已取消 7已跳过 */
@@ -47,8 +47,8 @@ export function approvalProviderLabel(providerType: number | null | undefined): 
 /**
  * 审核动作类型（审批流程页签的「节点」列）。
  *
- * 线上在节点列直接显示英文动作码（APPROVE / CREATE / SUBMIT），本项目全站字典都译成中文，
- * 这里按同一套动作码给中文文案，差异已记录在 docs/页面清单.md。
+ * 系统在节点列直接显示英文动作码（APPROVE / CREATE / SUBMIT），系统全站字典都译成中文，
+ * 这里按同一套动作码给中文文案。
  */
 const APPROVAL_ACTION_LABELS: Record<string, string> = {
   CREATE: '创建审核实例',

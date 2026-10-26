@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  *
  * <p>两个字段决定"谁能看、谁能动"：{@code access_policy}（公开 / 继承分类 / 自定义）决定了
  * 权限规则的取法，{@code confidentiality_level} 与 {@code control_level} 是摘要里的核心信息。
- * {@code version} 是乐观锁字段，更新时必须带版本号并校验影响行数（AGENTS.md 第 6 节）。
+ * {@code version} 是乐观锁字段，更新时必须带版本号并校验影响行数。
  * {@code current_version_id} 与 {@code latest_version_no} 只能与 {@code doc_version.is_current}
  * 在同一事务里更新。
  */

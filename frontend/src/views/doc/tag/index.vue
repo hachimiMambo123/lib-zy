@@ -8,12 +8,12 @@ import type { Tag } from '@/types/document-config'
 /**
  * 标签管理（需求 M05-015 ~ M05-017）。
  *
- * 结构与交互对照线上 /tagManagement：列表（标签名称、颜色、备注）+ 新增标签按钮 +
+ * 页面结构：列表（标签名称、颜色、备注）+ 新增标签按钮 +
  * 行操作（编辑、删除）；新增/编辑是抽屉（标签名称、标签颜色、备注）。
  *
- * 两处与线上的差异（都记在 docs/页面清单.md）：①线上抽屉里还有「标签编码」、列表页也有「备注」列，
+ * 两处与差异：①抽屉里还有「标签编码」、列表页也有「备注」列，
  * 但结构定义里 doc_tag 没有对应列，按"结构以 doc_center.sql 为准"不实现；
- * ②列表多一列「使用文档数」并作为删除前的提示依据（线上只给了删除按钮，看不出校验）。
+ * ②列表多一列「使用文档数」并作为删除前的提示依据（系统只给了删除按钮，看不出校验）。
  */
 defineOptions({ name: 'DocTagIndex' })
 
@@ -124,7 +124,7 @@ async function handleDelete(row: Tag): Promise<void> {
     </el-card>
 
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="tagName" label="标签名称" min-width="180" />
         <el-table-column label="颜色" width="160">
           <template #default="{ row }">

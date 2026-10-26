@@ -29,7 +29,7 @@ import java.util.Objects;
  *
  * <p>登录校验顺序与提示口径：
  * <ol>
- *   <li>账号不存在、密码错误 → 都返回「用户名或密码错误」（与线上系统一致），
+ *   <li>账号不存在、密码错误 → 都返回「用户名或密码错误」（保持一致），
  *       但登录日志里的失败原因分别记为"账号不存在"与"密码错误"。两者分开写是为了审计可查，
  *       对调用方统一口径则是为了不让提示语变成账号探测工具；</li>
  *   <li>密码正确后再判断账号是否启用，停用时返回「账号已停用，请联系管理员」——
@@ -52,7 +52,7 @@ public class AuthService {
     private static final String REASON_PASSWORD_MISMATCH = "密码错误";
     private static final String REASON_USER_DISABLED = "账号已停用";
 
-    /** 账号不存在与密码错误共用同一提示语，口径与线上系统一致 */
+    /** 账号不存在与密码错误共用同一提示语，口径保持一致 */
     private static final String MESSAGE_LOGIN_FAILED = "用户名或密码错误";
     private static final String MESSAGE_USER_DISABLED = "账号已停用，请联系管理员";
 

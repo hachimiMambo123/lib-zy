@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class TrendPointVo {
 
-    /** 横轴标签，形如 {@code 9/18}（与线上一致） */
+    /** 横轴标签，形如 {@code 9/18}（保持一致） */
     private String date;
 
     /** 当日上传数（当日新增的文档版本数） */

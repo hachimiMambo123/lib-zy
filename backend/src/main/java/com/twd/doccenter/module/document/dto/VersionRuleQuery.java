@@ -5,7 +5,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 版本规则列表查询（线上筛选：规则名称、规则编码、规则类型、状态）。
+ * 版本规则列表查询（系统筛选：规则名称、规则编码、规则类型、状态）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

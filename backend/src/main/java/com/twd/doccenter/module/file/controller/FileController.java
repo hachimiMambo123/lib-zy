@@ -25,8 +25,7 @@ import java.util.List;
 /**
  * 文件服务接口（需求 M09-001 ~ M09-004）。
  *
- * <p>权限标识与线上文档模块的按钮一一对应（线上没有独立的"文件服务"菜单，
- * 上传/预览/下载都是文档详情页里的按钮，标识取值见 {@code docs/页面清单.md}）：
+ * <p>权限标识与文档模块的按钮一一对应：
  * <ul>
  *   <li>上传：{@code doc:document:uploadInitial} 上传初版、{@code doc:document:uploadVersion}
  *       上传新版本、{@code doc:document:replaceFile} 替换版本文件——三个按钮共用同一个上传接口，
@@ -35,7 +34,7 @@ import java.util.List;
  *   <li>在线预览：{@code doc:document:preview}；</li>
  *   <li>下载：{@code doc:document:download}。</li>
  * </ul>
- * 前端按钮按同一套标识显隐，服务端再校验一次（AGENTS.md 第 7 节）。
+ * 前端按钮按同一套标识显隐，服务端再校验一次。
  */
 @RestController
 @RequestMapping("/api/files")

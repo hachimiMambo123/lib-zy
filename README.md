@@ -23,7 +23,7 @@ LibZY/
 ├── backend/                  Spring Boot 3 后端（REST 接口，监听 8080）
 ├── frontend/                 Vue 3 + Vite 前端（开发服务 5173）
 ├── docs/                     部署说明、接口说明、页面清单、待办清单
-├── scripts/                  跨平台的本地初始化数据（init-local-data.sql）
+├── scripts/                  跨平台的本地初始化与演示数据（SQL / Python）
 ├── 企业图文档管理系统/        需求文档、进度表、doc_center.sql（库结构唯一依据）
 └── AGENTS.md                 开发规范与硬规则（**动手前先读**）
 ```
@@ -91,7 +91,7 @@ openssl rand -hex 32
 
 > **本仓库不含任何平台专有的启停脚本。** 开发机上想要一键启停的便利脚本（`.cmd` / `.sh`）请放在仓库外，
 > 或按 `.gitignore` 里 `scripts/*.cmd` 的约定忽略掉——这类脚本里通常写死了本机安装路径，不适合随仓库走。
-> 仓库里 `scripts/` 只放**跨平台**的东西：`init-local-data.sql`（本地初始化数据）。
+> 仓库里 `scripts/` 只放**跨平台**的东西：`init-local-data.sql`（本地初始化数据）与 `seed-demo-data.py`（可选演示数据）。
 
 ### 3. 建库 + 导入结构与初始化数据
 
@@ -108,6 +108,8 @@ mysql8 -h127.0.0.1 -P3307 -uroot -p --default-character-set=utf8mb4 doc_center <
 
 - `doc_center.sql` **只有结构、没有数据**，空库里没有任何账号，登录相关功能无法验证，所以要再跑一次 `init-local-data.sql`。
 - 初始化脚本**可重复执行**：主键固定，冲突时只同步基础属性，不会覆盖你改过的密码。
+- 需要演示业务数据（首页指标、文档台账、审批与日志）时，再执行 `python scripts/seed-demo-data.py`。
+  脚本可重复执行，只清理自己写入的 ID 段、MinIO 的 `demo/` 前缀与接口测试账号留下的审计日志，文件会真实写入 MinIO。
 - 里面创建的账号是 **`admin`**（超管）与 **`zhangsan`**（只授了「系统管理 → 用户管理」的查看权限），
   初始密码都是 `123456`。**这份数据只用于本地开发，生产不要导入。**
 - 上面的 `mysql8` 是 **Windows 开发机**上对 MySQL 8.0 客户端的封装（在 PATH 上）。别的系统把它换成

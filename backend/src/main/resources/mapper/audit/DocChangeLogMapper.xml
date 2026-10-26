@@ -5,7 +5,7 @@
 
     <!--
       文档变更日志分页：join 文档与版本取编号/名称/版本号，按文档编号、版本号、变更类型、
-      操作人与时间范围筛选；变更前/变更后两列原样下发 JSON 片段（与线上一致，前端悬停看全文）。
+      操作人与时间范围筛选；变更前/变更后两列原样下发 JSON 片段（保持一致，前端悬停看全文）。
       可见性与访问日志同一套口径。
     -->
     <select id="selectChangeLogPage" resultType="com.twd.doccenter.module.audit.vo.DocChangeLogVo">

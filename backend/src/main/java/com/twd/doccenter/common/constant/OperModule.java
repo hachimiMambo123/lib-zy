@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 操作日志的模块名取值：{@code sys_oper_log.module_name}（AGENTS.md 第 6 节）。
+ * 操作日志的模块名取值：{@code sys_oper_log.module_name}。
  *
  * <p>与业务类型 {@code biz_type} 搭配使用，取值集中在这里，避免各模块写出
  * "SYSTEM" / "System" / "system" 三种写法导致日志按模块查不全。

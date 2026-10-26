@@ -5,7 +5,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 角色查询条件（对应线上角色管理的筛选区：角色名称、角色编码、状态）。
+ * 角色查询条件（对应系统角色管理的筛选区：角色名称、角色编码、状态）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

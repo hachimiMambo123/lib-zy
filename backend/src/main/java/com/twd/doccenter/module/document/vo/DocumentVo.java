@@ -6,11 +6,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 文档台账列表行（对应线上列表列：状态、编号、名称、图号、父级文档、直接子级、分类、
+ * 文档台账列表行（对应列表列：状态、编号、名称、图号、父级文档、直接子级、分类、
  * 所属部门、负责人、访问策略、版本、扩展字段、更新时间）。
  *
- * <p>{@code extValues} 是"字段名: 值"的汇总；线上是把可搜索的扩展字段摊成动态列，
- * 本项目按一列汇总展示（口径见 {@code docs/页面清单.md}）。
+ * <p>{@code extValues} 是"字段名: 值"的汇总，
+ * 系统按一列汇总展示。
  */
 @Data
 public class DocumentVo {

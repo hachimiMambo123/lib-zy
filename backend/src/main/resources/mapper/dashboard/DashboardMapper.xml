@@ -6,8 +6,8 @@
     <!--
       文档侧的统计都 include 文档模块的可见性片段（跨命名空间引用）：部门数据范围 + 访问策略 + 权限规则。
       这段条件只写一遍——首页、台账、文档类日志三处都用它，数字与列表才对得上。
-      操作类型分布的分档在 SQL 里做，页面上只负责画图；「下载导出」这一类保留（与线上图例一致），
-      但本项目的下载留痕写在文档访问日志里、不写操作日志，因此它通常是 0（见 docs/待办清单.md 第三节）。
+      操作类型分布的分档在 SQL 里做，页面上只负责画图；「下载导出」这一类保留（与图表分类一致），
+      但系统的下载留痕写在文档访问日志里、不写操作日志，因此它通常是 0。
     -->
     <sql id="visibility">
         <include refid="com.twd.doccenter.module.document.mapper.DocDocumentMapper.visibilityFilter"/>
@@ -91,7 +91,7 @@
 
     <!--
       各类型文件数量：统计版本上引用的**原文件**（预览件不单独计数），按后缀分档。
-      前六类与线上一致，另补视频文件与其他文件，保证所有后缀都有归属、合计等于文件总数。
+      前六类保持一致，另补视频文件与其他文件，保证所有后缀都有归属、合计等于文件总数。
     -->
     <select id="countFilesByType" resultType="com.twd.doccenter.module.dashboard.vo.FileTypeCountVo">
         SELECT CASE
@@ -124,6 +124,67 @@
           AND l.created_at &gt;= #{begin}
           AND l.created_at &lt; #{end}
         <include refid="visibility"/>
+    </select>
+
+    <!-- 文档状态分布 -->
+    <select id="countDocumentsByStatus" resultType="com.twd.doccenter.module.dashboard.vo.DashboardStatusCountVo">
+        SELECT d.status AS status, COUNT(*) AS count
+        FROM doc_document d
+        <where>
+            <include refid="visibility"/>
+        </where>
+        GROUP BY d.status
+    </select>
+
+    <!-- 最近更新的文档：按更新时间倒序 -->
+    <select id="selectRecentDocuments" resultType="com.twd.doccenter.module.dashboard.vo.DashboardRecentDocumentVo">
+        SELECT d.id AS id, d.doc_no AS doc_no, d.doc_name AS doc_name, d.status AS status,
+               d.latest_version_no AS latest_version_no, d.updated_at AS updated_at,
+               c.category_name AS category_name, u.real_name AS owner_name
+        FROM doc_document d
+        LEFT JOIN doc_category c ON c.id = d.category_id
+        LEFT JOIN sys_user u ON u.id = d.owner_user_id
+        <where>
+            <include refid="visibility"/>
+        </where>
+        ORDER BY d.updated_at DESC, d.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 当前用户待处理的审批任务 -->
+    <select id="selectPendingTasks" resultType="com.twd.doccenter.module.dashboard.vo.DashboardPendingTaskVo">
+        SELECT t.id AS id, br.business_no AS business_no, br.business_title AS business_title,
+               d.doc_name AS doc_name, v.version_no AS version_no,
+               br.created_name AS starter_name, t.assigned_at AS assigned_at
+        FROM wf_approval_task t
+        JOIN wf_business_record br ON br.id = t.business_record_id
+        LEFT JOIN doc_version v ON v.id = br.business_id
+        LEFT JOIN doc_document d ON d.id = v.document_id
+        WHERE t.task_status = 1
+          AND t.approver_user_id = #{userId}
+        ORDER BY t.assigned_at DESC, t.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countPendingTasks" resultType="long">
+        SELECT COUNT(*)
+        FROM wf_approval_task t
+        WHERE t.task_status = 1
+          AND t.approver_user_id = #{userId}
+    </select>
+
+    <!-- 最近文档动态 -->
+    <select id="selectRecentChanges" resultType="com.twd.doccenter.module.dashboard.vo.DashboardChangeVo">
+        SELECT l.id AS id, l.document_id AS document_id, d.doc_name AS doc_name,
+               l.change_type AS change_type, l.change_summary AS change_summary,
+               l.operator_name AS operator_name, l.created_at AS created_at
+        FROM doc_change_log l
+        JOIN doc_document d ON d.id = l.document_id
+        <where>
+            <include refid="visibility"/>
+        </where>
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT #{limit}
     </select>
 
 </mapper>

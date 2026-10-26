@@ -12,7 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * 校验用 {@link PasswordEncoder#matches}。明文密码不落库、不写日志、不进响应体。
  *
  * <p>只引入 {@code spring-security-crypto} 这一个加密工具包，不用 Spring Security 的过滤器链——
- * 本项目的认证与鉴权由 {@code JwtAuthInterceptor} 承担，不引入范围外的框架（AGENTS.md 第 11 节）。
+ * 系统的认证与鉴权由 {@code JwtAuthInterceptor} 承担，不引入范围外的框架。
  */
 @Configuration
 public class PasswordEncoderConfig {

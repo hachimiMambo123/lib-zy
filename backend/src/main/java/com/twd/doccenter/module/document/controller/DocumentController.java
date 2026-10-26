@@ -27,7 +27,7 @@ import java.util.Map;
 /**
  * 文档台账接口（需求 M05-001 ~ M05-007）。
  *
- * <p>权限标识与线上「文档台账」页的按钮同名同义：查看 {@code doc:document:view}、
+ * <p>权限标识与「文档台账」页的按钮同名同义：查看 {@code doc:document:view}、
  * 新增 {@code doc:document:add}、编辑 {@code doc:document:edit}、删除 {@code doc:document:delete}、
  * 归档 {@code doc:document:archive}、作废 {@code doc:document:void}、
  * 重新启用 {@code doc:document:enable}。
@@ -141,7 +141,7 @@ public class DocumentController {
         return ApiResponse.success();
     }
 
-    /** 台账里给某份文档设置版本规则（线上「设置文档版本规则」按钮） */
+    /** 台账里给某份文档设置版本规则（「设置文档版本规则」按钮） */
     @PutMapping("/{id}/version-rule")
     @RequiresPermission("doc:document:setVersionRule")
     public ApiResponse<Void> setVersionRule(@PathVariable Long id,

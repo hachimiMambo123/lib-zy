@@ -1,9 +1,9 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 审核动作来源字典：{@code wf_approval_log.action_source}（AGENTS.md 第 6 节）。
+ * 审核动作来源字典：{@code wf_approval_log.action_source}。
  *
- * <p>本项目的全程动作都由本地用户在页面上发起，因此只写 {@link #MANUAL}（人工操作）；
+ * <p>系统的全程动作都由本地用户在页面上发起，因此只写 {@link #MANUAL}（人工操作）；
  * {@link #SYSTEM} 留给系统内部动作（如自动创建实例的第一步），
  * {@link #CALLBACK}、{@link #SCHEDULED} 属于外部平台场景，不产生。
  */

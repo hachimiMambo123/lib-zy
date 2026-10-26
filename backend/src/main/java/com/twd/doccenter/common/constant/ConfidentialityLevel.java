@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 密级字典：{@code doc_document.confidentiality_level}（AGENTS.md 第 6 节）。
+ * 密级字典：{@code doc_document.confidentiality_level}。
  */
 public final class ConfidentialityLevel {
 

@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 业务审核状态字典：{@code wf_business_record.status}（AGENTS.md 第 6 节）。
+ * 业务审核状态字典：{@code wf_business_record.status}。
  *
  * <p>合法流转（服务端逐一校验）：
  * <pre>
@@ -9,8 +9,8 @@ package com.twd.doccenter.common.constant;
  *                       2 审核中 --驳回--> 4 已驳回 --重新提交--> 2 审核中
  * </pre>
  *
- * <p>字典里的 {@code 5 已撤回}、{@code 6 已关闭}、{@code 7 异常} 本项目不产生：
- * 撤回在线上菜单里没有任何入口（只有「审批通过」「审批驳回」两个按钮），
+ * <p>字典里的 {@code 5 已撤回}、{@code 6 已关闭}、{@code 7 异常} 本系统不产生：
+ * 撤回在菜单里没有任何入口（只有「审批通过」「审批驳回」两个按钮），
  * 已关闭与异常属于外部平台回调与失败补偿（范围外）。字典保持完整，但不实现入口。
  *
  * <p><b>活动记录的判定</b>：状态 1、2 属于"进行中"，表上的生成列

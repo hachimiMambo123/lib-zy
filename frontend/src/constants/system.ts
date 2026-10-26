@@ -1,6 +1,6 @@
 /**
  * 系统管理的码值与选项文案，取值与 sys_role.data_scope、sys_config.value_type、
- * sys_menu.menu_type 一致（AGENTS.md 第 6 节），不要在页面里裸写数字。
+ * sys_menu.menu_type 一致，不要在页面里裸写数字。
  */
 
 /** sys_role.data_scope：1本人 2本部门 3本部门及下级 4全部 5自定义部门 */
@@ -13,8 +13,8 @@ export const DataScope = {
 } as const
 
 /**
- * 数据范围下拉项，顺序与线上一致（由大到小）。
- * 文案取自线上角色列表与新增角色表单：全部数据 / 本部门及下级 / 本部门 / 本人数据 / 自定义部门。
+ * 数据范围下拉项，顺序保持一致（由大到小）。
+ * 文案取自系统角色列表与新增角色表单：全部数据 / 本部门及下级 / 本部门 / 本人数据 / 自定义部门。
  */
 export const DATA_SCOPE_OPTIONS = [
   { value: DataScope.ALL, label: '全部数据' },
@@ -29,7 +29,7 @@ export function dataScopeLabel(dataScope: number | null | undefined): string {
   return DATA_SCOPE_OPTIONS.find((item) => item.value === dataScope)?.label ?? '-'
 }
 
-/** sys_config.value_type：1字符串 2数字 3布尔 4JSON，文案与线上列表「值类型」一致 */
+/** sys_config.value_type：1字符串 2数字 3布尔 4JSON，文案与列表「值类型」一致 */
 export const ValueType = {
   TEXT: 1,
   NUMBER: 2,
@@ -49,7 +49,7 @@ export function valueTypeLabel(valueType: number | null | undefined): string {
   return VALUE_TYPE_OPTIONS.find((item) => item.value === valueType)?.label ?? '-'
 }
 
-/** sys_menu.menu_type 的文案，与线上菜单管理列表一致 */
+/** sys_menu.menu_type 的文案，与菜单管理列表一致 */
 export const MENU_TYPE_OPTIONS = [
   { value: 1, label: '目录' },
   { value: 2, label: '菜单' },

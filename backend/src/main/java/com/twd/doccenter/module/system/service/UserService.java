@@ -42,10 +42,10 @@ import java.util.Objects;
  * <p>几条对外行为口径：
  * <ul>
  *   <li><b>密码不由管理员设置</b>：新增用户与「重置密码」都使用默认密码
- *       {@value #DEFAULT_PASSWORD}，用户登录后自行到个人中心修改（与线上「重置为默认密码」一致）；</li>
+ *       {@value #DEFAULT_PASSWORD}，用户登录后自行到个人中心修改（与「重置为默认密码」一致）；</li>
  *   <li><b>账号一旦创建不可改</b>：登录账号是凭据标识，改了会让历史日志里的账号对不上；</li>
  *   <li><b>状态与权限变化即失效旧会话</b>：停用、重置密码、删除、改角色、改部门都会清掉该用户的
- *       Redis 会话，之后的令牌一律 401（AGENTS.md 第 7 节的权限模型要求）。</li>
+ *       Redis 会话，之后的令牌一律 401。</li>
  * </ul>
  *
  * <p>会话失效放在事务提交之后执行（{@link AfterCommit}）：业务回滚时不应该把用户踢下线。
@@ -295,7 +295,7 @@ public class UserService {
         return user;
     }
 
-    /** 超管账号不允许停用与删除：避免把系统里唯一的管理员锁在门外 */
+    /** 超管账号不允许停用与删除：避免把系统中唯一的管理员锁在门外 */
     private void requireNotAdminAccount(SysUser user, String action) {
         if (Objects.equals(user.getIsAdmin(), ADMIN_FLAG_YES)) {
             throw new BizException("系统超管账号不允许" + action);

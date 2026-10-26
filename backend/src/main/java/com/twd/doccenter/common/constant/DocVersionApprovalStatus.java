@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 版本审批状态字典：{@code doc_version.approval_status}（AGENTS.md 第 6 节的数据模型）。
+ * 版本审批状态字典：{@code doc_version.approval_status}。
  *
  * <p>与 {@code doc_version.status} 配合使用：版本状态说明"这份文件现在能不能用"，
  * 审批状态说明"审批这一关走到哪了"。审批通过但尚未发布时，版本状态是草稿、审批状态是

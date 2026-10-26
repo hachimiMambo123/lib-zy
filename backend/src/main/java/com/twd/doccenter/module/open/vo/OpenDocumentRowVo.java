@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
  * 开放接口文档查询的**扁平**映射结果（只在模块内部使用）。
  *
  * <p>为什么不直接映射成 {@link OpenDocumentVo}：那张 VO 里"当前版本"是一层嵌套，
- * 而本项目的查询统一用扁平 {@code resultType} + service 组装（全仓库没有用过 {@code resultMap}），
+ * 而系统的查询统一用扁平 {@code resultType} + service 组装（全仓库没有用过 {@code resultMap}），
  * 因此 SQL 先出这一张扁平结果，再由 service 组装成对外的嵌套结构。
  */
 @Data

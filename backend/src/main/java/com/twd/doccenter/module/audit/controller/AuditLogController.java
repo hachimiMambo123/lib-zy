@@ -22,14 +22,13 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 日志审计接口（需求 M08-001 ~ M08-006）。
  *
- * <p>四类日志四个接口，权限标识与线上「日志审计」菜单一致：
+ * <p>四类日志四个接口，权限标识与「日志审计」菜单一致：
  * 登录日志 {@code log:login:view}、操作日志 {@code log:oper:view}、
  * 文档访问日志 {@code log:docAccess:view}、文档变更日志 {@code log:docChange:view}。
  *
  * <p><b>只有查询，没有增删改</b>：日志由各业务模块在动作发生时写入
  * （{@code LoginLogService} / {@code OperLogService} / {@code DocAccessLogService} /
- * {@code DocChangeLogService}），本模块只读——日志表按设计只插入不更新不删除
- * （AGENTS.md 第 11 节）。
+ * {@code DocChangeLogService}），本模块只读——日志表按设计只插入不更新不删除。
  *
  * <p>文档访问日志与文档变更日志在 service 里还会按文档可见性过滤（部门数据范围 +
  * 访问策略 + 权限规则），看不见的文档其日志也不可见。

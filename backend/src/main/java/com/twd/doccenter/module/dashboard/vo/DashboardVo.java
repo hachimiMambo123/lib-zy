@@ -5,10 +5,7 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * 首页工作台的全部数据（需求 M02-001 ~ M02-004）。
- *
- * <p>一次返回四个指标卡片 + 三个图表，页面打开只发一个请求——首页是登录后的落地页，
- * 拆成四个请求会让首屏出现"有的卡片有数、有的还在转"的半成品状态。
+ * 首页工作台的全部数据。
  */
 @Data
 public class DashboardVo {
@@ -25,12 +22,27 @@ public class DashboardVo {
     /** 当日审批数量 */
     private DashboardMetricVo dailyApproval;
 
-    /** 各类型文件数量（柱状图） */
+    /** 各类型文件数量 */
     private List<FileTypeCountVo> fileTypeCounts;
 
-    /** 近 7 日趋势（折线图，含上传数与访问量两条） */
+    /** 近 7 日趋势 */
     private List<TrendPointVo> trend;
 
-    /** 操作类型分布（环形图） */
+    /** 操作类型分布 */
     private List<OperationTypeCountVo> operationTypes;
+
+    /** 文档状态分布 */
+    private List<DashboardStatusCountVo> statusCounts;
+
+    /** 当前用户待处理的审批任务 */
+    private List<DashboardPendingTaskVo> pendingTasks;
+
+    /** 待处理任务总数 */
+    private long pendingTaskTotal;
+
+    /** 最近更新的文档 */
+    private List<DashboardRecentDocumentVo> recentDocuments;
+
+    /** 最近文档动态 */
+    private List<DashboardChangeVo> recentChanges;
 }

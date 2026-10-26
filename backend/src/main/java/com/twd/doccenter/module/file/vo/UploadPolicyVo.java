@@ -9,7 +9,7 @@ import java.util.List;
  *
  * <p>取值来自 {@code sys_config}：{@code doc.maxUploadSizeMb} 与 {@code doc.allowedFileExt}。
  * 前端拿到后只是为了"选文件时就能提示"，真正的校验在服务端——绕过前端直接调上传接口
- * 同样会被拒（AGENTS.md 第 7 节）。
+ * 同样会被拒。
  */
 @Data
 public class UploadPolicyVo {

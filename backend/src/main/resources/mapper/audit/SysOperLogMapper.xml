@@ -5,8 +5,8 @@
 
     <!--
       操作日志分页：模块 / 业务类型 / 业务ID / 操作人 / 结果 / 时间范围，条件之间是"与"。
-      刻意不查 request_uri 与 request_method：不向前端暴露底层请求细节
-      （需求 M08 的业务规则 + AGENTS.md 第 7 节）。
+      不查询 request_uri 与 request_method：不向前端暴露底层请求细节
+      （需求 M08 的业务规则 + ）。
     -->
     <select id="selectOperLogPage" resultType="com.twd.doccenter.module.audit.vo.OperLogVo">
         SELECT o.id, o.module_name AS module_name, o.biz_type AS biz_type, o.biz_id AS biz_id,

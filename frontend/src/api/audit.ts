@@ -14,7 +14,7 @@ import { get } from '@/api/request'
 /**
  * 日志审计接口（模块八，需求 M08-001 ~ M08-006）。
  *
- * 四类日志都只有查询：权限标识与线上「日志审计」菜单一致，分别是
+ * 四类日志都只有查询：权限标识与「日志审计」菜单一致，分别是
  * `log:login:view`、`log:oper:view`、`log:docAccess:view`、`log:docChange:view`。
  * 日志由各业务模块在动作发生时写入，这里只读。
  */

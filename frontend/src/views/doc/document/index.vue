@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -17,6 +17,7 @@ import {
   updateDocument,
   voidDocument,
 } from '@/api/document'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { getDeptTree, pageUsers } from '@/api/system'
 import {
   ACCESS_POLICY_OPTIONS,
@@ -35,15 +36,14 @@ import type {
 /**
  * 文档台账（需求 M05-001 ~ M05-007）。
  *
- * 结构与交互对照线上 /documentList：
+ * 页面结构：
  *   - 左侧「分类目录」卡片：搜索分类 + 分类树；
  *   - 右侧：刷新、高级筛选、新增文档按钮；筛选：编号、名称、图号、负责人、部门、状态（+ 扩展字段）；
  *   - 列表列：状态、编号、名称、图号、父级文档、直接子级、分类、所属部门、负责人、访问策略、
  *     版本、扩展字段、更新时间（+ 操作）；
  *   - 行操作：详情、编辑、归档/作废/重新启用、删除（按后端返回的可用动作控制显隐）。
  *
- * 扩展字段：线上是把可搜索字段摊成动态列、筛选也是每个字段一个输入框；
- * 本项目按"一列汇总 + 高级筛选里按字段筛选"实现（口径见 docs/页面清单.md）。
+ * 扩展字段：扩展字段按"一列汇总 + 高级筛选里按字段筛选"实现。
  */
 defineOptions({ name: 'DocDocumentIndex' })
 
@@ -59,6 +59,13 @@ const selectedCategoryId = ref<number | null>(null)
 const advancedVisible = ref(false)
 const extFilterRows = ref<Array<{ fieldCode: string; value: string }>>([])
 const extFieldOptions = ref<Array<{ fieldCode: string; fieldName: string }>>([])
+const filterExpanded = ref(false)
+const moreActive = computed(
+  () =>
+    [query.status, query.drawingNo, query.ownerUserId, query.deptId].filter(
+      (value) => value !== null && value !== '',
+    ).length,
+)
 
 const query = reactive({
   pageNum: 1,
@@ -100,7 +107,7 @@ async function openEditFromQuery(): Promise<void> {
 
 /**
  * 左侧「分类目录」面板：没有 `doc:category:view` 的账号取不到分类树，面板留空即可——
- * 这是页面自动拉取的辅助数据，不该在用户没做任何操作时弹权限提示（2026-09-24 实测）。
+ * 这是页面自动拉取的辅助数据，不该在用户没做任何操作时弹权限提示。
  */
 async function loadTree(): Promise<void> {
   try {
@@ -218,6 +225,7 @@ function handleReset(): void {
   query.ownerUserId = null
   query.deptId = null
   query.status = null
+  filterExpanded.value = false
   extFilterRows.value = []
   selectedCategoryId.value = null
   treeRef.value?.setCurrentKey(null)
@@ -508,16 +516,41 @@ function openDetail(row: DocumentRow): void {
     </el-card>
 
     <el-card class="document-page__list" shadow="never">
-      <div class="filter-bar">
-        <el-form :inline="true" @submit.prevent>
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        title="文档列表"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #toolbar>
+          <el-button v-permission="'doc:document:add'" type="primary" @click="openCreate">新增文档</el-button>
+          <el-button @click="advancedVisible = !advancedVisible">扩展字段</el-button>
+        </template>
+
+        <template #primary>
           <el-form-item label="编号">
-            <el-input v-model="query.docNo" clearable style="width: 140px" />
+            <el-input v-model="query.docNo" clearable />
           </el-form-item>
           <el-form-item label="名称">
-            <el-input v-model="query.docName" clearable style="width: 140px" />
+            <el-input v-model="query.docName" clearable />
+          </el-form-item>
+        </template>
+
+        <template #more>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" clearable placeholder="全部">
+              <el-option
+                v-for="item in DOC_STATUS_OPTIONS"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="图号">
-            <el-input v-model="query.drawingNo" clearable style="width: 120px" />
+            <el-input v-model="query.drawingNo" clearable />
           </el-form-item>
           <el-form-item label="负责人">
             <el-select
@@ -527,7 +560,6 @@ function openDetail(row: DocumentRow): void {
               clearable
               placeholder="请选择负责人"
               :remote-method="searchOwners"
-              style="width: 160px"
             >
               <el-option
                 v-for="user in ownerOptions"
@@ -538,28 +570,12 @@ function openDetail(row: DocumentRow): void {
             </el-select>
           </el-form-item>
           <el-form-item label="部门">
-            <el-select v-model="query.deptId" clearable placeholder="请选择部门" style="width: 160px">
+            <el-select v-model="query.deptId" clearable placeholder="请选择部门">
               <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.label" :value="dept.id" />
             </el-select>
           </el-form-item>
-          <el-form-item label="状态">
-            <el-select v-model="query.status" clearable placeholder="全部" style="width: 120px">
-              <el-option
-                v-for="item in DOC_STATUS_OPTIONS"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch">查询</el-button>
-            <el-button @click="handleReset">重置</el-button>
-            <el-button @click="advancedVisible = !advancedVisible">高级筛选</el-button>
-          </el-form-item>
-        </el-form>
-        <el-button v-permission="'doc:document:add'" type="primary" @click="openCreate">新增文档</el-button>
-      </div>
+        </template>
+      </FilterLayout>
 
       <!-- 高级筛选：扩展字段按"字段 + 值"组合过滤（需求 M05-001） -->
       <div v-if="advancedVisible" class="advanced-bar">
@@ -585,7 +601,7 @@ function openDetail(row: DocumentRow): void {
         </template>
       </div>
 
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" height="100%" border>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">{{ docStatusLabel(row.status) }}</template>
         </el-table-column>
@@ -628,7 +644,7 @@ function openDetail(row: DocumentRow): void {
         <el-table-column label="更新时间" width="170">
           <template #default="{ row }">{{ row.updatedAt || row.createdAt || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="190" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
             <el-button v-permission="'doc:document:edit'" link type="primary" @click="openEdit(row.id)">编辑</el-button>
@@ -684,7 +700,7 @@ function openDetail(row: DocumentRow): void {
       />
     </el-card>
 
-    <!-- 新增 / 编辑文档：字段与线上抽屉一一对应 -->
+    <!-- 新增 / 编辑文档：字段与抽屉一一对应 -->
     <el-drawer v-model="drawerVisible" :title="drawerTitle" size="560px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="96px">
         <el-form-item label="文档编号" prop="docNo">
@@ -814,16 +830,43 @@ function openDetail(row: DocumentRow): void {
 .document-page {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .document-page__tree {
+  position: sticky;
+  top: 0;
+  display: flex;
   flex: 0 0 240px;
+  flex-direction: column;
+  max-height: calc(100vh - 174px);
+}
+
+.document-page__tree :deep(.el-card__body) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .document-page__list {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+  height: calc(100vh - 174px);
+}
+
+.document-page__list :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.document-page__list :deep(.el-table) {
+  flex: 1;
+  min-height: 0;
 }
 
 .card-header {
@@ -857,6 +900,7 @@ function openDetail(row: DocumentRow): void {
 
 .advanced-bar__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
@@ -882,5 +926,21 @@ function openDetail(row: DocumentRow): void {
 
 .full-width {
   width: 100%;
+}
+
+@media (max-width: 1180px) {
+  .document-page {
+    display: block;
+  }
+
+  .document-page__tree {
+    position: static;
+    max-height: 320px;
+    margin-bottom: 12px;
+  }
+
+  .document-page__list {
+    min-height: 480px;
+  }
 }
 </style>

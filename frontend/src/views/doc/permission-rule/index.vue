@@ -20,6 +20,7 @@ import {
   targetTypeLabel,
   yesNoLabel,
 } from '@/constants/document'
+import FilterLayout from '@/components/FilterLayout.vue'
 import type {
   PermissionRule,
   PermissionRulePayload,
@@ -31,7 +32,7 @@ import PermissionActionList from '@/components/PermissionActionList.vue'
 /**
  * 权限规则（需求 M06-003 ~ M06-006：集中维护与集中授权）。
  *
- * 结构与交互对照线上 /permissionRule：
+ * 页面结构：
  *   - 筛选：目标类型 + 目标（分类或文档）+ 查询 / 重置；
  *   - 顶部：新增规则；
  *   - 列表列：目标类型、目标、主体类型、主体、查看、下载、上传版本、编辑元数据、发布、可审核、
@@ -261,14 +262,17 @@ function actionValue(row: PermissionRule, key: string): number {
 <template>
   <div class="permission-page">
     <el-card shadow="never">
-      <div class="filter-bar">
-        <el-form :inline="true" @submit.prevent>
+      <FilterLayout title="权限列表" :expanded="false" @search="handleSearch" @reset="handleReset">
+        <template #toolbar>
+          <el-button v-permission="'doc:permission:add'" type="primary" @click="openCreate">新增规则</el-button>
+        </template>
+
+        <template #primary>
           <el-form-item label="目标类型">
             <el-select
               v-model="query.targetType"
               placeholder="目标类型"
               clearable
-              style="width: 140px"
               @change="handleFilterTargetTypeChange"
             >
               <el-option
@@ -289,7 +293,6 @@ function actionValue(row: PermissionRule, key: string): number {
               :placeholder="query.targetType === null ? '请先选择目标类型' : `请选择${targetTypeLabel(query.targetType)}`"
               :remote-method="loadFilterTargets"
               :loading="filterTargetLoading"
-              style="width: 220px"
             >
               <el-option
                 v-for="item in filterTargets"
@@ -299,17 +302,13 @@ function actionValue(row: PermissionRule, key: string): number {
               />
             </el-select>
           </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch">查询</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-        <el-button v-permission="'doc:permission:add'" type="primary" @click="openCreate">新增规则</el-button>
-      </div>
+        </template>
+      </FilterLayout>
+
     </el-card>
 
     <el-card class="permission-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column label="目标类型" width="100">
           <template #default="{ row }">{{ targetTypeLabel(row.targetType) }}</template>
         </el-table-column>

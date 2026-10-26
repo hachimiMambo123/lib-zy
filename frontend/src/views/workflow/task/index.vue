@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 
 import { approveWorkflowTask, getWorkflowTask, pageWorkflowTasks, rejectWorkflowTask } from '@/api/workflow'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import FilterLayout from '@/components/FilterLayout.vue'
 import {
   WORKFLOW_TASK_STATUS_OPTIONS,
   approvalProviderLabel,
@@ -15,7 +16,7 @@ import type { WorkflowTaskDetail, WorkflowTaskRow } from '@/types/workflow'
 /**
  * 审批任务（需求 M07-001 ~ M07-004）。
  *
- * 结构与交互对照线上 /workflow/task：
+ * 页面结构：
  *   - 筛选：一个输入框同时匹配业务单号 / 业务标题 / 文档名称、任务状态下拉、业务类型文本；
  *   - 顶部右侧：刷新（重新拉一次列表，M07-003 的"任务刷新"）；
  *   - 列表列：序号、业务单号、业务标题、文档名称、版本号、发起人、审核提供方、任务状态、
@@ -80,7 +81,7 @@ async function loadTasks(): Promise<void> {
 }
 
 /**
- * 列排序：只有业务单号、分配时间、完成时间三列配了 sortable（与线上一致）。
+ * 列排序：只有业务单号、分配时间、完成时间三列配了 sortable（保持一致）。
  * Element Plus 的点击循环是 升序 → 降序 → 取消；取消时 order 为 null，
  * 此时两个参数都要清掉（只清 sortField 会留下一个"界面无排序、请求却带降序"的错位状态）。
  */
@@ -180,7 +181,7 @@ async function handleDownload(): Promise<void> {
   window.open(info.url, '_blank')
 }
 
-/** 附件大小展示（线上口径：后缀 + 大小，如 "DOCX 1.7 MB"） */
+/** 附件大小展示（既定口径：后缀 + 大小，如 "DOCX 1.7 MB"） */
 function formatFileSize(size: number | null): string {
   if (!size || size <= 0) {
     return '未知大小'
@@ -198,18 +199,21 @@ function formatFileSize(size: number | null): string {
 <template>
   <div class="task-page">
     <el-card shadow="never">
-      <div class="filter-bar">
-        <el-form :inline="true" @submit.prevent>
+      <FilterLayout title="任务列表" :expanded="false" @search="handleSearch" @reset="handleReset">
+        <template #toolbar>
+          <el-button @click="loadTasks">刷新</el-button>
+        </template>
+
+        <template #primary>
           <el-form-item label="业务单号">
             <el-input
               v-model="query.keyword"
-              placeholder="业务单号/标题/文档名称"
+              placeholder="单号/标题/文档名"
               clearable
-              style="width: 220px"
             />
           </el-form-item>
           <el-form-item label="任务状态">
-            <el-select v-model="query.taskStatus" placeholder="任务状态" clearable style="width: 140px">
+            <el-select v-model="query.taskStatus" placeholder="任务状态" clearable>
               <el-option
                 v-for="item in WORKFLOW_TASK_STATUS_OPTIONS"
                 :key="item.value"
@@ -219,19 +223,15 @@ function formatFileSize(size: number | null): string {
             </el-select>
           </el-form-item>
           <el-form-item label="业务类型">
-            <el-input v-model="query.businessType" placeholder="业务类型" clearable style="width: 180px" />
+            <el-input v-model="query.businessType" placeholder="业务类型" clearable />
           </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch">查询</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-        <el-button @click="loadTasks">刷新</el-button>
-      </div>
+        </template>
+      </FilterLayout>
+
     </el-card>
 
     <el-card class="task-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border @sort-change="handleSortChange">
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border @sort-change="handleSortChange">
         <el-table-column type="index" label="序号" width="70" />
         <el-table-column prop="businessNo" label="业务单号" min-width="130" show-overflow-tooltip sortable="custom" />
         <el-table-column prop="businessTitle" label="业务标题" min-width="180" show-overflow-tooltip />

@@ -54,7 +54,7 @@ class ApprovalApiTest {
             "{\"approvalEnabled\":1,\"approvalMode\":1,\"providerType\":1,"
                     + "\"autoPublishAfterApproved\":0,\"allowRecall\":1,\"allowResubmitAfterReject\":1,\"remark\":\"\"}";
 
-    /** 系统超管：提交审核与审批都用它（线上也是超管自提自审） */
+    /** 系统超管：提交审核与审批都用它（同样超管自提自审） */
     private static final long ADMIN_ID = 9601L;
     private static final String ADMIN = "twd_wf_admin";
     /** 被授权"可审核"的普通账号：验证非超管也能审批，且任务只出现在相关人的列表里 */

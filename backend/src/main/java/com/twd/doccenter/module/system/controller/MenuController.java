@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * 菜单管理接口（需求 M03-013 / M03-014）。
  *
- * <p>权限标识与线上按钮一致：查看 {@code system:menu:view}、新增 {@code system:menu:add}、
+ * <p>权限标识与按钮一致：查看 {@code system:menu:view}、新增 {@code system:menu:add}、
  * 编辑 {@code system:menu:edit}、删除 {@code system:menu:delete}。
  *
  * <p>这里的树是"管理视图"（含停用菜单），与登录后下发的导航树

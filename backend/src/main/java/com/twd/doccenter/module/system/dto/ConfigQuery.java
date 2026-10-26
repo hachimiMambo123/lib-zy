@@ -5,7 +5,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 系统配置查询条件（对应线上系统配置页的筛选区：配置键、配置名称、状态）。
+ * 系统配置查询条件（对应系统配置页的筛选区：配置键、配置名称、状态）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -284,7 +284,7 @@ public class DeptService {
         return leaderUserId;
     }
 
-    /** 负责人展示为「姓名 / 账号」，与线上部门信息区一致 */
+    /** 负责人展示为「姓名 / 账号」，与部门信息区一致 */
     private String leaderDisplay(Long leaderUserId) {
         if (leaderUserId == null) {
             return null;

@@ -5,7 +5,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 权限规则列表查询（线上「权限规则」页的筛选：目标类型 + 目标）。
+ * 权限规则列表查询（「权限规则」页的筛选：目标类型 + 目标）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

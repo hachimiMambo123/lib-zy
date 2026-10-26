@@ -24,8 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>路径挂在 {@code /api/doc/documents/**} 下（这两个功能是文档详情页的一部分），
  * 实现放在审批模块：写的是 {@code wf_} 四张表，回写的也是审批结果带来的文档与版本状态。
  *
- * <p>权限标识取线上文档台账里的按钮：提交审核 {@code doc:document:submitApproval}、
- * 查看审批流程 {@code doc:document:viewHistory}（线上就是这么分的两个标识）。
+ * <p>权限标识取文档台账里的按钮：提交审核 {@code doc:document:submitApproval}、
+ * 查看审批流程 {@code doc:document:viewHistory}（系统就是这么分的两个标识）。
  */
 @RestController
 @RequestMapping("/api/doc/documents/{documentId}")

@@ -100,7 +100,7 @@ public class ApprovalQueryService {
             option.setIsCurrent(version.getIsCurrent());
             return option;
         }).toList());
-        // 流程名称没有数据来源（表结构里没有流程模板），与线上一致留空由前端显示 -
+        // 流程名称没有数据来源（表结构里没有流程模板），保持一致留空由前端显示 -
         vo.setFlowName(null);
 
         Long selectedVersionId = resolveVersionId(versions, versionId);

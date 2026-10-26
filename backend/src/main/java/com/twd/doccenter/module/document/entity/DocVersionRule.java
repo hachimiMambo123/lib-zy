@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 文档版本号规则（{@code doc_version_rule}）。
  *
- * <p>规则的五个可用类型与线上「版本规则」页里的现成规则一一对应（详细取值见
+ * <p>规则的五个可用类型与「版本规则」页里的现成规则一一对应（详细取值见
  * {@code scripts/init-local-data.sql}）：
  * <ol>
  *   <li><b>字母递增</b>：格式 {@code {ALPHA}}、初始版本 A —— A、B、…、Z、AA、AB、AZ、BA…；</li>

@@ -14,8 +14,8 @@ import lombok.Data;
  * <p>缺省值按"最保守"取：启用审批、本地审核、通过后不自动发布（发布仍是显式动作）；
  * 配置项被删掉或 JSON 读不出来时用这套默认值，不至于让提交审核直接不可用。
  *
- * <p>{@code allowRecall}（是否允许撤回）本期不参与判定，原因见 {@code docs/待办清单.md}：
- * 线上菜单里没有任何撤回入口，本项目不新增线上没有的按钮。
+ * <p>{@code allowRecall}（是否允许撤回）本期不参与判定，原因：
+ * 菜单里没有任何撤回入口，本系统不新增系统没有的按钮。
  */
 @Data
 public class ApprovalGlobalConfig {

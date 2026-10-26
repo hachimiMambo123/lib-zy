@@ -19,7 +19,7 @@ public class SecurityProperties {
      * 免登录放行的路径（PathPattern 写法）。
      *
      * <p>只放两类：运维自检接口与开放接口。开放接口按约定不校验调用方身份，
-     * 靠网络访问控制限定范围，不要擅自加鉴权（见 AGENTS.md 第 7 节）。
+     * 靠网络访问控制限定范围，不要擅自加鉴权（见 ）。
      */
     private List<String> permitUrls = new ArrayList<>();
 

@@ -36,7 +36,7 @@ import { del, get, post, put, type RequestOptions } from '@/api/request'
 /**
  * 文档中心接口（模块四：分类与扩展字段）。
  *
- * 权限口径（与线上「分类管理」页的按钮同名同义）：
+ * 权限口径（与「分类管理」页的按钮同名同义）：
  *   doc:category:view 分类树与详情；doc:category:add / edit / delete 增删改；
  *   doc:category:fieldConfig 扩展字段；doc:category:bindVersionRule 分类权限规则。
  */

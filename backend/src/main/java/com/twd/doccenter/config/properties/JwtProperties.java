@@ -11,7 +11,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * JWT 配置。
  *
- * <p>{@code secret} 属于敏感配置（AGENTS.md 第 11 节），只写在 {@code application-local.yml}，
+ * <p>{@code secret} 属于敏感配置，只写在 {@code application-local.yml}，
  * 不入仓库、不入库注释、日志里也不打印。缺失或过短会在启动时直接失败，避免带着弱密钥上线。
  */
 @Getter

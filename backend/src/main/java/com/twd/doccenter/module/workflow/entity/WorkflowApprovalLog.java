@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  *
  * <p>这张表是文档详情「审批流程」页签节点表的数据来源，也是审批留痕的唯一依据：
  * <b>只插入，不更新、不删除</b>；{@code before_status} / {@code after_status} 都不得留空
- * （AGENTS.md 第 7 节），否则追溯时说不清"从哪一步到哪一步"。
+ * ，否则追溯时说不清"从哪一步到哪一步"。
  */
 @Data
 @TableName("wf_approval_log")

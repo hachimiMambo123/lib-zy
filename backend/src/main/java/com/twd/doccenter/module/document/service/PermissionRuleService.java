@@ -102,7 +102,7 @@ public class PermissionRuleService {
         return rule.getId();
     }
 
-    /** 编辑权限规则：目标、主体与七个动作都可以改（与线上「编辑权限规则」抽屉一致） */
+    /** 编辑权限规则：目标、主体与七个动作都可以改（与「编辑权限规则」抽屉一致） */
     @Transactional
     public void update(Long ruleId, PermissionRuleSaveRequest request, LoginUser operator,
                        HttpServletRequest httpRequest) {

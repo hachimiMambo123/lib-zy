@@ -10,7 +10,7 @@ import { get, post } from '@/api/request'
 /**
  * 审批任务接口（模块七，需求 M07-001 ~ M07-004）。
  *
- * 权限标识与线上「审批流程」菜单一致：查看 `workflow:task:view`、
+ * 权限标识与「审批流程」菜单一致：查看 `workflow:task:view`、
  * 通过 `workflow:instance:approve`、驳回 `workflow:instance:reject`。
  * 任务刷新（M07-003）就是重新调用列表接口，没有单独的刷新接口。
  *

@@ -28,7 +28,7 @@ import java.util.List;
 /**
  * 角色管理接口（需求 M03-015 ~ M03-019）。
  *
- * <p>权限标识与线上按钮一致：查看 {@code system:role:view}、新增 {@code system:role:add}、
+ * <p>权限标识与按钮一致：查看 {@code system:role:view}、新增 {@code system:role:add}、
  * 编辑 {@code system:role:edit}、删除 {@code system:role:delete}、
  * 启停 {@code system:role:updateStatus}、分配菜单 {@code system:role:assignMenu}、
  * 分配部门范围 {@code system:role:assignDeptScope}。

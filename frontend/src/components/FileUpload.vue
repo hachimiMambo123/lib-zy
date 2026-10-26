@@ -12,7 +12,7 @@ import type { FileObject, UploadPolicy } from '@/types/file'
  *   <FileUpload @success="handleUploaded" />
  *
  * 校验口径：前端按上传约束先挡一次（后缀、大小），服务端会再校验一次——
- * 前端校验只是让用户少走一个来回，不是权限或规则的判定依据（AGENTS.md 第 7 节）。
+ * 前端校验只是让用户少走一个来回，不是权限或规则的判定依据。
  * 约束取不到时（例如没有上传权限导致 403）跳过前端预校验，交给服务端给出准确提示。
  */
 defineOptions({ name: 'FileUpload' })

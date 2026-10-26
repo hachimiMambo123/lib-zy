@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import { pageDocAccessLogs } from '@/api/audit'
 import { RESULT_OPTIONS, resultLabel, resultTagType } from '@/constants/audit'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { docAccessTypeLabel } from '@/constants/document'
 import type { DocAccessLogRow } from '@/types/audit'
 
 /**
  * 文档访问日志（需求 M08-004：适用于受控文件、涉密文件、重点图纸的访问追踪）。
  *
- * 列与线上 /docAccessLogs 对齐（文档、操作、操作人、IP、时间），另补三列：
- * **版本号、结果、失败原因**——线上"文档"列显示的是文档ID，本项目显示编号与名称，
- * 并把失败的访问（无权限、文件不可预览…）也标出来，这几处差异记在 `docs/页面清单.md`。
+ * 列：文档、操作、操作人、IP、时间；另补三列：
+ * **版本号、结果、失败原因**——页面"文档"列显示的是文档ID，页面显示编号与名称，
+ * 并把失败的访问（无权限、文件不可预览…）也标出来。
  *
  * 这一页按**文档可见性**过滤：看不见的文档，它上面的访问记录也看不见。
  */
@@ -38,6 +39,9 @@ const accessTypeOptions = [
   { value: 4, label: '下载受控件' },
   { value: 5, label: '查看历史版本' },
 ] as const
+
+const filterExpanded = ref(false)
+const moreActive = computed(() => (query.operatorName ? 1 : 0) + (query.resultStatus !== null ? 1 : 0) + (dateRange.value ? 1 : 0))
 
 onMounted(loadLogs)
 
@@ -76,6 +80,7 @@ function handleReset(): void {
   query.accessType = null
   query.resultStatus = null
   dateRange.value = null
+  filterExpanded.value = false
   handleSearch()
 }
 </script>
@@ -83,51 +88,57 @@ function handleReset(): void {
 <template>
   <div class="log-page">
     <el-card shadow="never">
-      <el-form :inline="true" @submit.prevent>
-        <el-form-item label="关键字">
-          <el-input v-model="query.keyword" placeholder="关键字" clearable style="width: 160px" />
-        </el-form-item>
-        <el-form-item label="文档编号">
-          <el-input v-model="query.docNo" placeholder="文档编号" clearable style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="操作人">
-          <el-input v-model="query.operatorName" placeholder="操作人" clearable style="width: 130px" />
-        </el-form-item>
-        <el-form-item label="操作">
-          <el-select v-model="query.accessType" placeholder="操作" clearable style="width: 140px">
-            <el-option
-              v-for="item in accessTypeOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #primary>
+          <el-form-item label="关键字">
+            <el-input v-model="query.keyword" placeholder="关键字" clearable />
+          </el-form-item>
+          <el-form-item label="文档编号">
+            <el-input v-model="query.docNo" placeholder="文档编号" clearable />
+          </el-form-item>
+          <el-form-item label="操作">
+            <el-select v-model="query.accessType" placeholder="操作" clearable>
+              <el-option
+                v-for="item in accessTypeOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+        </template>
+
+        <template #more>
+          <el-form-item label="操作人">
+            <el-input v-model="query.operatorName" placeholder="操作人" clearable />
+          </el-form-item>
+          <el-form-item label="结果">
+            <el-select v-model="query.resultStatus" placeholder="结果" clearable>
+              <el-option v-for="item in RESULT_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item class="filter-extra__wide" label="访问时间">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="结果">
-          <el-select v-model="query.resultStatus" placeholder="结果" clearable style="width: 110px">
-            <el-option v-for="item in RESULT_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="访问时间">
-          <el-date-picker
-            v-model="dateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            style="width: 260px"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+          </el-form-item>
+        </template>
+      </FilterLayout>
     </el-card>
 
     <el-card class="log-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column label="文档" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="row.docNo">{{ row.docNo }}　{{ row.docName || '' }}</span>

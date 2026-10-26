@@ -4,7 +4,7 @@ import { PERMISSION_ACTIONS } from '@/constants/document'
 /**
  * 权限动作开关组（七个动作 + 说明文案），分类管理页与权限规则页共用。
  *
- * 文案与默认值取自线上「新增权限规则」抽屉：只有「查看」默认打开。
+ * 文案与默认值取自「新增权限规则」抽屉：只有「查看」默认打开。
  * 用 `v-model` 绑定一个长度 7 的 0/1 数组，顺序与 PERMISSION_ACTIONS 一致。
  */
 defineOptions({ name: 'PermissionActionList' })

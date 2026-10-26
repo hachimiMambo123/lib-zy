@@ -124,10 +124,10 @@ class DashboardApiTest {
             assertThat(node.has("subtitle")).as(metric).isTrue();
             assertThat(node.has("changePercent")).as(metric).isTrue();
         }
-        // 各类型文件数量：八类固定顺序（前六类与线上一致，后两类补齐所有后缀）
+        // 各类型文件数量：八类固定顺序（前六类保持一致，后两类补齐所有后缀）
         assertThat(labels(data.path("fileTypeCounts"))).containsExactly(
                 "PDF文档", "Word文档", "Excel表格", "PPT演示", "CAD图纸", "图片文件", "视频文件", "其他文件");
-        // 操作类型分布：六类固定顺序（与线上图例一致）
+        // 操作类型分布：六类固定顺序（与图表分类一致）
         assertThat(labels(data.path("operationTypes"))).containsExactly(
                 "新增文档", "编辑修改", "删除操作", "审批处理", "下载导出", "其他操作");
         // 近 7 日趋势：7 个点，最后一个点是今天（M/D）
@@ -297,7 +297,7 @@ class DashboardApiTest {
     @DisplayName("只要求登录：不带令牌 401，普通账号（没有任何权限标识）也能看到首页")
     void dashboardOnlyRequiresLogin() throws Exception {
         get("/api/dashboard", null, HttpStatus.UNAUTHORIZED);
-        // 部门账号没有授任何菜单权限，首页照样能开（与线上一致：首页是登录后的落地页）
+        // 部门账号没有授任何菜单权限，首页照样能开（保持一致：首页是登录后的落地页）
         get("/api/dashboard", scopedToken, HttpStatus.OK);
     }
 

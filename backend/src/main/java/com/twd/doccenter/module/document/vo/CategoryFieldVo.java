@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 分类扩展字段（「扩展字段」表格的一行）。
  *
- * <p>同一张表同时展示本级字段与继承字段（与线上一致）：{@code inherited = false} 的是本级字段
+ * <p>同一张表同时展示本级字段与继承字段（保持一致）：{@code inherited = false} 的是本级字段
  * （可维护），{@code true} 的是从祖先分类继承来的（只读），并带出它的来源分类名。
  */
 @Data

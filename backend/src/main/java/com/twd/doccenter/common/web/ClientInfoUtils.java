@@ -51,7 +51,7 @@ public final class ClientInfoUtils {
     /**
      * 从 User-Agent 里解析出便于阅读的「浏览器 / 操作系统」，如 {@code Chrome / Windows}。
      *
-     * <p>登录日志页有一列「客户端」显示的就是它（线上显示"Edge / Windows"这类文案）。
+     * <p>登录日志页有一列「客户端」显示的就是它（页面显示"Edge / Windows"这类文案）。
      * 原始 User-Agent 长度常常上百字符、直接铺在列表里没法看，因此列表给解析结果、
      * 悬停时再展示原文。解析不出来的写 {@code -}，不猜。
      *

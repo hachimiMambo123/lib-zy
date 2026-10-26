@@ -22,7 +22,7 @@ import java.util.Map;
  * 文档扩展字段值接口（需求 M05-012）。
  *
  * <p>读要 {@code doc:document:view}，写要 {@code doc:document:edit}（扩展字段属于文档元数据，
- * 与线上「编辑元数据」这个动作权限同义）；服务端还会按文档级/分类级权限规则再判一次"可编辑元数据"。
+ * 与「编辑元数据」这个动作权限同义）；服务端还会按文档级/分类级权限规则再判一次"可编辑元数据"。
  */
 @RestController
 @RequestMapping("/api/doc/documents/{documentId}/ext-fields")

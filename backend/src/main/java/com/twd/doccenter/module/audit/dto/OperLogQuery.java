@@ -12,7 +12,7 @@ import java.time.LocalDate;
  *
  * <p>模块名称与业务类型在这两个字段里存的是**码值**（`SYSTEM`、`DOCUMENT_INSERT` 这类），
  * 页面上用下拉选，取值就是列表里显示的那几种中文，前端提交对应的码值。
- * 操作人按**姓名**模糊匹配（线上筛的是"操作人ID"，本项目按姓名更便于使用）。
+ * 操作人按**姓名**模糊匹配（系统筛的是"操作人ID"，系统按姓名更便于使用）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

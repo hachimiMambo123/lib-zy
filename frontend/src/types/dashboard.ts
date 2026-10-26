@@ -1,18 +1,18 @@
 /**
- * 首页工作台（模块二）的接口类型，与后端 VO 一一对应。
+ * 首页工作台接口类型，与后端 VO 对应。
  */
 
 /** 一个指标卡片 */
 export interface DashboardMetric {
   /** 卡片数值 */
   value: number
-  /** 辅助说明（副标题） */
+  /** 辅助说明 */
   subtitle: string
   /** 环比百分比：正数增长、负数下降、0 持平 */
   changePercent: number
 }
 
-/** 各类型文件数量（柱状图的一列） */
+/** 各类型文件数量 */
 export interface FileTypeCount {
   label: string
   count: number
@@ -26,13 +26,54 @@ export interface TrendPoint {
   accessCount: number
 }
 
-/** 操作类型分布的一段 */
+/** 操作类型分布 */
 export interface OperationTypeCount {
   label: string
   count: number
 }
 
-/** 首页全部数据（四个指标 + 三个图表） */
+/** 文档状态分布 */
+export interface DashboardStatusCount {
+  status: number
+  label: string
+  count: number
+}
+
+/** 待办审批任务 */
+export interface DashboardPendingTask {
+  id: number
+  businessNo: string
+  businessTitle: string
+  docName: string
+  versionNo: string
+  starterName: string
+  assignedAt: string
+}
+
+/** 最近更新的文档 */
+export interface DashboardRecentDocument {
+  id: number
+  docNo: string
+  docName: string
+  status: number
+  categoryName: string
+  ownerName: string
+  latestVersionNo: string
+  updatedAt: string
+}
+
+/** 最近文档动态 */
+export interface DashboardChange {
+  id: number
+  documentId: number
+  docName: string
+  changeType: string
+  changeSummary: string
+  operatorName: string
+  createdAt: string
+}
+
+/** 首页全部数据 */
 export interface DashboardData {
   operationFlow: DashboardMetric
   documentTotal: DashboardMetric
@@ -41,4 +82,9 @@ export interface DashboardData {
   fileTypeCounts: FileTypeCount[]
   trend: TrendPoint[]
   operationTypes: OperationTypeCount[]
+  statusCounts: DashboardStatusCount[]
+  pendingTasks: DashboardPendingTask[]
+  pendingTaskTotal: number
+  recentDocuments: DashboardRecentDocument[]
+  recentChanges: DashboardChange[]
 }

@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * <p><b>同一业务对象同时只允许一个进行中审核</b>，这条约束由数据库保证：生成列
  * {@code active_business_id} 只在 {@code status in (1, 2)} 时等于 {@code business_id}，
  * 配合唯一索引 {@code uk_wf_business_record_active} 生效。因此发起审批不能只"先查后写"，
- * 必须捕获唯一索引冲突（AGENTS.md 第 6 节）。生成列由数据库维护，实体里不映射、不写。
+ * 必须捕获唯一索引冲突。生成列由数据库维护，实体里不映射、不写。
  *
  * <p>{@code current_instance_id} 是当前进行中的实例，{@code latest_instance_id} 是最近一次实例
  * （被驳回后重新提交会新建实例，这里跟着更新）；{@code version} 是乐观锁字段。
@@ -39,7 +39,7 @@ public class WorkflowBusinessRecord {
     /** 业务单号：取文档编号，用于列表展示与检索 */
     private String businessNo;
 
-    /** 业务标题：文档名称 + 版本号（与线上审批任务列表的显示口径一致） */
+    /** 业务标题：文档名称 + 版本号（与审批任务列表的显示口径一致） */
     private String businessTitle;
 
     /** 发起时是否启用审核：0否 1是 */

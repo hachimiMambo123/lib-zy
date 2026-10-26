@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 角色列表行（对应线上角色管理列：角色名称、角色编码、数据范围、状态、备注、创建时间）。
+ * 角色列表行（对应系统角色管理列：角色名称、角色编码、数据范围、状态、备注、创建时间）。
  */
 @Data
 public class RoleVo {

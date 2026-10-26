@@ -2,6 +2,7 @@ package com.twd.doccenter.module.dashboard.service;
 
 import com.twd.doccenter.module.dashboard.mapper.DashboardMapper;
 import com.twd.doccenter.module.dashboard.vo.DashboardMetricVo;
+import com.twd.doccenter.module.dashboard.vo.DashboardStatusCountVo;
 import com.twd.doccenter.module.dashboard.vo.DashboardVo;
 import com.twd.doccenter.module.dashboard.vo.FileTypeCountVo;
 import com.twd.doccenter.module.dashboard.vo.OperationTypeCountVo;
@@ -21,24 +22,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 首页工作台取数（需求 M02-001 ~ M02-004）。
+ * 首页工作台取数。
  *
- * <p>四个指标与三个图表的取值口径（线上数值无法逐项验证的部分记在 {@code docs/待办清单.md} 第三节）：
+ * <p>四个指标：
+ * 今日操作流水取当天操作日志条数；文档总数取可见范围内文档数；当日上传文档取当天新增版本数；
+ * 当日审批数量取当天通过 / 驳回动作数。环比统一按 {@code (本期 - 上期) / 上期} 计算，
+ * 上期为 0 而本期有值时记 100%，两期都为 0 记 0%。
  *
- * <table>
- *   <tr><th>名称</th><th>口径</th></tr>
- *   <tr><td>今日操作流水</td><td>当天 {@code sys_oper_log} 条数；副标题给当天的成功 / 失败条数；
- *       环比 = 与昨天比（平台级统计，不按部门裁剪，与模块八的操作日志页同一口径）</td></tr>
- *   <tr><td>文档总数</td><td>可见范围内的文档数；副标题给本年新增；环比 = 与本年初（即去年同期）的总数比</td></tr>
- *   <tr><td>当日上传文档</td><td>当天新增的文档版本数（与趋势图的「上传数」同源）；环比 = 与昨天比</td></tr>
- *   <tr><td>当日审批数量</td><td>当天写入的通过 / 驳回动作数；环比 = 与昨天比</td></tr>
- *   <tr><td>各类型文件数量</td><td>可见范围的版本上引用的原文件，按后缀分八类</td></tr>
- *   <tr><td>近 7 日趋势</td><td>含今天在内的 7 天：上传数（当天新增版本）与访问量（当天访问日志条数）</td></tr>
- *   <tr><td>操作类型分布</td><td>当天操作日志按业务类型归入六类，合计与「今日操作流水」一致</td></tr>
- * </table>
+ * <p>三个图表：各类型文件数量按版本原文件后缀分八类；近 7 日趋势统计上传数与访问量；
+ * 操作类型分布按操作日志业务类型归入六类。
  *
- * <p>环比算法：{@code (本期 - 上期) / 上期} 的百分比；**上期为 0 而本期有值时记 +100%**
- * （线上"从零起步"显示的正是 +100%），两期都为 0 记 0%。
+ * <p>首页另外带出当前用户的待办审批、最近更新文档与最近动态，便于登录后直接进入工作状态。
  */
 @Slf4j
 @Service
@@ -51,18 +45,27 @@ public class DashboardService {
     /** 近 7 日趋势的天数（含今天） */
     private static final int TREND_DAYS = 7;
 
-    /** 各类型文件数量的分类与顺序（前六类与线上一致，后两类补齐所有后缀） */
+    /** 首页列表展示条数 */
+    private static final int RECENT_LIMIT = 6;
+    private static final int PENDING_LIMIT = 5;
+    private static final int CHANGE_LIMIT = 8;
+
+    /** 各类型文件数量的分类与顺序 */
     private static final List<String> FILE_TYPE_LABELS = List.of(
             "PDF文档", "Word文档", "Excel表格", "PPT演示", "CAD图纸", "图片文件", "视频文件", "其他文件");
 
-    /** 操作类型分布的六类与顺序（与线上图例一致） */
+    /** 操作类型分布的六类与顺序 */
     private static final List<String> OPERATION_TYPE_LABELS = List.of(
             "新增文档", "编辑修改", "删除操作", "审批处理", "下载导出", "其他操作");
+
+    /** 文档状态顺序与名称 */
+    private static final int[] DOC_STATUS_ORDER = {1, 2, 3, 4, 5};
+    private static final String[] DOC_STATUS_LABELS = {"草稿", "待审核", "已发布", "已作废", "已归档"};
 
     private final DashboardMapper dashboardMapper;
     private final DocumentAccessService documentAccessService;
 
-    /** 首页数据（四个指标 + 三个图表） */
+    /** 首页数据 */
     public DashboardVo dashboard(LoginUser user) {
         DocumentAccessFilter access = documentAccessService.buildFilter(user);
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
@@ -77,6 +80,11 @@ public class DashboardService {
         vo.setFileTypeCounts(fileTypeCounts(access));
         vo.setTrend(trend(access, todayStart));
         vo.setOperationTypes(operationTypes(todayStart, tomorrowStart));
+        vo.setStatusCounts(statusCounts(access));
+        vo.setPendingTasks(dashboardMapper.selectPendingTasks(user.getUserId(), PENDING_LIMIT));
+        vo.setPendingTaskTotal(dashboardMapper.countPendingTasks(user.getUserId()));
+        vo.setRecentDocuments(dashboardMapper.selectRecentDocuments(access, RECENT_LIMIT));
+        vo.setRecentChanges(dashboardMapper.selectRecentChanges(access, CHANGE_LIMIT));
         return vo;
     }
 
@@ -165,7 +173,7 @@ public class DashboardService {
             LocalDate day = begin.toLocalDate().plusDays(offset);
             String key = day.toString();
             TrendPointVo point = new TrendPointVo();
-            // 横轴标签与线上一致：M/D
+            // 横轴标签用 M/D，保持紧凑
             point.setDate(day.getMonthValue() + "/" + day.getDayOfMonth());
             point.setUploadCount(uploads.getOrDefault(key, 0L));
             point.setAccessCount(accesses.getOrDefault(key, 0L));
@@ -184,6 +192,23 @@ public class DashboardService {
             OperationTypeCountVo vo = new OperationTypeCountVo();
             vo.setLabel(label);
             vo.setCount(counts.getOrDefault(label, 0L));
+            result.add(vo);
+        }
+        return result;
+    }
+
+    /** 文档状态分布：五种状态都返回，没有数据的状态补 0 */
+    private List<DashboardStatusCountVo> statusCounts(DocumentAccessFilter access) {
+        Map<Integer, Long> counts = new LinkedHashMap<>();
+        dashboardMapper.countDocumentsByStatus(access)
+                .forEach(item -> counts.put(item.getStatus(), item.getCount()));
+        List<DashboardStatusCountVo> result = new ArrayList<>();
+        for (int index = 0; index < DOC_STATUS_ORDER.length; index++) {
+            int status = DOC_STATUS_ORDER[index];
+            DashboardStatusCountVo vo = new DashboardStatusCountVo();
+            vo.setStatus(status);
+            vo.setLabel(DOC_STATUS_LABELS[index]);
+            vo.setCount(counts.getOrDefault(status, 0L));
             result.add(vo);
         }
         return result;

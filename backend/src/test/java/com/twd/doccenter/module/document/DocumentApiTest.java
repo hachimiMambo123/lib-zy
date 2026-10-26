@@ -295,7 +295,7 @@ class DocumentApiTest {
         long docId = createDocument(DOC_NO, "版本测试文档", DEPT_A_ID, CATEGORY_ID);
         long fileId = insertFileObject();
 
-        // 第一次上传：没有历史版本，用系统默认规则（主次版本递增）的初始版本 1.0
+        // 第一次上传：没有历史版本，用默认规则（主次版本递增）的初始版本 1.0
         long firstVersionId = uploadVersion(docId, fileId, null, null);
         JsonNode firstVersion = versionRow(docId, firstVersionId);
         assertThat(firstVersion.path("versionNo").asText()).isEqualTo("1.0");
@@ -329,7 +329,7 @@ class DocumentApiTest {
                 + "WHERE document_id = ? AND is_current = 1", Integer.class, docId);
         assertThat(currentCount).isEqualTo(1);
 
-        // 手工输入版本号：系统默认规则不允许，接口给出明确原因
+        // 手工输入版本号：默认规则不允许，接口给出明确原因
         JsonNode manualRejected = post("/api/doc/documents/" + docId + "/versions",
                 Map.of("fileId", fileId, "versionNo", "自定义版本"), operatorToken, HttpStatus.BAD_REQUEST);
         assertThat(manualRejected.path("message").asText()).contains("不允许手工输入");

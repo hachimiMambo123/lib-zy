@@ -12,7 +12,7 @@ import java.util.List;
  * 文件对象 mapper。
  *
  * <p>"按文档 / 按版本查文件"与"按文件反查所属文档版本"要连 {@code doc_version}、{@code doc_document}
- * 两张表，写在 XML 里（AGENTS.md 第 8 节：复杂查询写 XML）。这两张表的写入归模块五，
+ * 两张表，写在 XML 里。这两张表的写入归模块五，
  * 本模块只做只读关联，用于满足需求 M09-002 的"根据文档或版本查询文件详情"。
  */
 @Mapper

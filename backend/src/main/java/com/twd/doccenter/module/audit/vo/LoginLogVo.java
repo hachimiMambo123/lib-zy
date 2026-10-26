@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 登录日志一行（需求 M08-001）。
  *
- * <p>列对照线上登录日志页：日志ID、用户ID、登录账号、登录结果、失败原因、客户端IP、
+ * <p>列登录日志页：日志ID、用户ID、登录账号、登录结果、失败原因、客户端IP、
  * 客户端、登录时间。其中「客户端」是服务端从 User-Agent 解析出的"浏览器 / 操作系统"
  * （如 {@code Chrome / Windows}），原始 User-Agent 一并带出用于悬停查看。
  */

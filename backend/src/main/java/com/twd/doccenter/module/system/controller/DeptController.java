@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * 部门管理接口（需求 M03-009 ~ M03-012）。
  *
- * <p>权限标识与线上按钮一致：查看 {@code system:dept:view}、新增 {@code system:dept:add}、
+ * <p>权限标识与按钮一致：查看 {@code system:dept:view}、新增 {@code system:dept:add}、
  * 编辑 {@code system:dept:edit}、删除 {@code system:dept:delete}、
  * 启停 {@code system:dept:updateStatus}。
  */

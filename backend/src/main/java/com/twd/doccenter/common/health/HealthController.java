@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 连通性自检接口，用于本地冒烟验证与部署后的存活探测。
  *
- * <p>不属于第 2 节的业务模块，不进菜单、不参与权限体系：它只回答"服务起来了没有、
+ * <p>不属于业务模块，不进菜单、不参与权限体系：它只回答"服务起来了没有、
  * 依赖连得上没有"，返回内容里没有任何业务数据。
  */
 @RestController

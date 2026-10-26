@@ -1,9 +1,9 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 权限规则主体类型字典：{@code doc_permission_rule.subject_type}（AGENTS.md 第 6 节）。
+ * 权限规则主体类型字典：{@code doc_permission_rule.subject_type}。
  *
- * <p>与线上「添加权限」弹窗里的「主体类型」下拉一致：角色 / 部门 / 用户。
+ * <p>与「添加权限」弹窗里的「主体类型」下拉一致：角色 / 部门 / 用户。
  */
 public final class PermissionSubjectType {
 

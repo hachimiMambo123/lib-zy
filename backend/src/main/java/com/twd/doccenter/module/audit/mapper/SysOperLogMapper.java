@@ -13,8 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 操作日志 mapper：只插入，不提供更新与删除入口（模块八补分页查询）。
  *
- * <p>查询里刻意不 SELECT {@code request_uri} / {@code request_method}：
- * 需求 M08 与 AGENTS.md 第 7 节都要求"不向前端暴露底层请求细节"。
+ * <p>查询不返回 {@code request_uri} / {@code request_method}：
+ * 需求 M08 要求"不向前端暴露底层请求细节"。
  */
 @Mapper
 public interface SysOperLogMapper extends BaseMapper<SysOperLog> {

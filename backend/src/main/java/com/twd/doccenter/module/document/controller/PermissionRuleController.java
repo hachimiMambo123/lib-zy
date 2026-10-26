@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * 权限规则集中维护接口（需求 M06-003 ~ M06-006）。
  *
- * <p>对应线上「权限规则」页：筛选（目标类型 + 目标）、列表、新增、编辑、删除。
+ * <p>对应「权限规则」页：筛选（目标类型 + 目标）、列表、新增、编辑、删除。
  * 权限标识取该页的四个按钮：{@code doc:permission:view/add/edit/delete}。
  *
  * <p>它与分类管理页里的「添加权限」共用同一套校验（见 {@code PermissionRuleService}），

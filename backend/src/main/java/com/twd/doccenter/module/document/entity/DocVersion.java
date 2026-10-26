@@ -10,10 +10,10 @@ import java.time.LocalDateTime;
 /**
  * 文档版本（{@code doc_version}）：文件内容挂在版本上。
  *
- * <p>三条硬约束（AGENTS.md 第 6 节）：
+ * <p>三条写入约束：
  * <ul>
  *   <li>{@code (document_id, version_no)} 与 {@code (document_id, version_seq)} 都是唯一索引：
- *       新版本序号在文档内递增，并发撞车靠唯一索引兜底重试，不用 {@code max(seq) + 1} 裸奔；</li>
+ *       新版本序号在文档内递增，并发冲突依靠唯一索引兜底并重试，不使用 {@code max(seq) + 1} 的写法；</li>
  *   <li>同一文档只能有一条 {@code is_current = 1} 的版本，发布新版本时要在<b>同一事务</b>里
  *       更新 {@code is_current} 与 {@code doc_document.current_version_id}、{@code latest_version_no}；</li>
  *   <li>已发布版本的原文件不得覆盖，新内容只能作为新版本产生。</li>

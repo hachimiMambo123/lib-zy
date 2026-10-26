@@ -71,7 +71,7 @@ public class MenuService {
 
     /**
      * 提取权限标识集合：菜单、按钮、接口三类节点的 {@code permission_code} 都算数，
-     * 因为按钮显隐与接口鉴权用的是同一套标识（AGENTS.md 第 7 节）。
+     * 因为按钮显隐与接口鉴权用的是同一套标识。
      */
     public Set<String> extractPermissionCodes(List<SysMenu> menus) {
         Set<String> codes = new LinkedHashSet<>();

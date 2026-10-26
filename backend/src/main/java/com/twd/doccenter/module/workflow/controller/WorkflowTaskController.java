@@ -23,11 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 审批任务接口（需求 M07-001 ~ M07-004）。
  *
- * <p>权限标识与线上「审批流程」菜单一致：查看任务 {@code workflow:task:view}、
+ * <p>权限标识与「审批流程」菜单一致：查看任务 {@code workflow:task:view}、
  * 审批通过 {@code workflow:instance:approve}、审批驳回 {@code workflow:instance:reject}。
  *
  * <p>除了权限标识这一层，每个任务在 service 里还会按"与我相关 + 部门数据范围 +
- * 文档访问策略 + 审核动作规则"再判一次；看不见的任务按不存在处理（AGENTS.md 第 7 节）。
+ * 文档访问策略 + 审核动作规则"再判一次；看不见的任务按不存在处理。
  * 任务刷新（M07-003）就是重新调用列表接口，因此没有单独的刷新接口。
  */
 @RestController

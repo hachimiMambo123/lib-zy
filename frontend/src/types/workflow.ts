@@ -42,7 +42,7 @@ export interface WorkflowTaskQuery {
   taskStatus?: number | null
   /** 业务类型（文本，如 DOC_VERSION_PUBLISH） */
   businessType?: string
-  /** 排序列：businessNo / assignedAt / finishedAt（与线上一致，只有这三列可排） */
+  /** 排序列：businessNo / assignedAt / finishedAt（保持一致，只有这三列可排） */
   sortField?: string
   /** 排序方向：asc / desc */
   sortOrder?: string

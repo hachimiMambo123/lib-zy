@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 菜单类型字典：{@code sys_menu.menu_type}（AGENTS.md 第 6 节）。
+ * 菜单类型字典：{@code sys_menu.menu_type}。
  *
  * <p>左侧导航只渲染目录与菜单；按钮与接口用于承载权限标识，不参与导航渲染。
  */

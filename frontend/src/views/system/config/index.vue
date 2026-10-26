@@ -4,20 +4,21 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 
 import { createConfig, deleteConfig, getConfig, pageConfigs, updateConfig } from '@/api/system'
 import { STATUS_OPTIONS, VALUE_TYPE_OPTIONS, ValueType, statusLabel, valueTypeLabel } from '@/constants/system'
+import FilterLayout from '@/components/FilterLayout.vue'
 import type { ConfigRow } from '@/types/system'
 
 /**
  * 系统配置（需求 M03-020 ~ M03-022）。
  *
- * 结构与交互对照线上系统 /systemConfiguration：
+ * 页面结构：
  *   - 顶部：新增配置；筛选：配置键、配置名称、状态 + 查询 / 重置；
  *   - 列表列：配置键、配置名称、配置值、值类型、状态、更新时间、备注；
- *   - 行操作：编辑、删除（配置没有独立的启停按钮，状态在编辑里改，与线上一致）；
+ *   - 行操作：编辑、删除（配置没有独立的启停按钮，状态在编辑里改，保持一致）；
  *   - 新增/编辑是抽屉：配置键、配置名称（都必填）、值类型、状态、配置值（必填）、备注。
  *
  * 配置值按「值类型」校验：数字、布尔（true/false）、JSON 三类由服务端校验，
  * 前端在这里也按同一套规则先挡一次，避免提交后才被打回。
- * 配置值对业务人员不展示（需求 M03-022 的业务规则）；本页是管理员页面，因此按线上原样显示。
+ * 配置值对业务人员不展示（需求 M03-022 的业务规则）；本页是管理员页面，因此按原样显示。
  */
 defineOptions({ name: 'SystemConfigIndex' })
 
@@ -213,29 +214,27 @@ async function handleDelete(row: ConfigRow): Promise<void> {
 <template>
   <div class="page">
     <el-card shadow="never">
-      <div class="toolbar">
-        <el-button v-permission="'system:config:add'" type="primary" @click="openCreate">新增配置</el-button>
-      </div>
+      <FilterLayout title="配置列表" :expanded="false" @search="handleSearch" @reset="handleReset">
+        <template #toolbar>
+          <el-button v-permission="'system:config:add'" type="primary" @click="openCreate">新增配置</el-button>
+        </template>
 
-      <el-form :inline="true" class="filter-form" @submit.prevent>
-        <el-form-item label="配置键">
-          <el-input v-model="query.configKey" placeholder="配置键" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="配置名称">
-          <el-input v-model="query.configName" placeholder="配置名称" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="状态" clearable class="filter-form__select">
-            <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+        <template #primary>
+          <el-form-item label="配置键">
+            <el-input v-model="query.configKey" placeholder="配置键" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="配置名称">
+            <el-input v-model="query.configName" placeholder="配置名称" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" placeholder="状态" clearable>
+              <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+        </template>
+      </FilterLayout>
 
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="configKey" label="配置键" min-width="200" show-overflow-tooltip />
         <el-table-column prop="configName" label="配置名称" min-width="160" />
         <el-table-column prop="configValue" label="配置值" min-width="240" show-overflow-tooltip />
@@ -305,21 +304,6 @@ async function handleDelete(row: ConfigRow): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.filter-form {
-  margin-bottom: 4px;
-}
-
-.filter-form__select {
-  width: 160px;
 }
 
 .full-width {

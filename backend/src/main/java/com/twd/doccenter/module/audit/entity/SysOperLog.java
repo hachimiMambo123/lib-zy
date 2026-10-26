@@ -10,9 +10,8 @@ import java.time.LocalDateTime;
 /**
  * 系统操作日志（{@code sys_oper_log}）。
  *
- * <p>只插入、不更新不删除。{@code request_param} / {@code response_data} 两列刻意不写入：
- * 请求体里可能带密码等敏感内容，宁可少记也不落库（AGENTS.md 第 7 节"不向前端暴露底层请求细节"，
- * 且第 11 节要求敏感配置与凭据不得落库）。
+ * <p>只插入、不更新不删除。{@code request_param} / {@code response_data} 两列不写入：
+ * 请求体里可能带密码等敏感内容，宁可少记也不落库。
  */
 @Data
 @TableName("sys_oper_log")

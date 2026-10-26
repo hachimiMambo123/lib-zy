@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 分类扩展字段类型字典：{@code doc_category_field.field_type}（AGENTS.md 第 6 节）。
+ * 分类扩展字段类型字典：{@code doc_category_field.field_type}。
  *
  * <p>取值与前端下拉、文档详情里的录入控件一一对应，不要在业务代码里裸写数字。
  */

@@ -14,7 +14,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * JSON 序列化也便于排查（比 JDK 序列化的二进制可读）。
  *
  * <p>注意：JSON 值序列化会用 {@code @class} 记录类型，被缓存的类型不要含 {@code LocalDateTime}
- * 等需要额外注册模块的类型，否则反序列化会失败——登录态对象刻意只放基础类型。
+ * 等需要额外注册模块的类型，否则反序列化会失败——登录态对象只放基础类型。
  */
 @Configuration
 public class RedisConfig {

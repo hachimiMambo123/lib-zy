@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * 文档变更日志写入（AGENTS.md 第 7 节"审计"）。
+ * 文档变更日志写入。
  *
  * <p>写入方显式给出文档、版本、变更类型与前后快照；本类只负责落库。
  * 与访问日志同理，写日志失败只记 WARN，不因为"没记上日志"把已经完成的业务动作回滚掉——

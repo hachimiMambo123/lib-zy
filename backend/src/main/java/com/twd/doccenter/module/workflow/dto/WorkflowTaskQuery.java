@@ -7,12 +7,12 @@ import lombok.EqualsAndHashCode;
 /**
  * 审批任务查询条件（需求 M07-001）。
  *
- * <p>三个筛选项与线上审批任务页一致：
+ * <p>三个筛选项与审批任务页一致：
  * <ul>
  *   <li>{@code keyword} —— 一个输入框同时匹配业务单号、业务标题、文档名称
- *       （线上输入框的提示语就是"业务单号/标题/文档名称"）；</li>
+ *       （系统输入框的提示语就是"业务单号/标题/文档名称"）；</li>
  *   <li>{@code taskStatus} —— 任务状态下拉；</li>
- *   <li>{@code businessType} —— 业务类型（线上是**文本输入**，不是下拉，取值如
+ *   <li>{@code businessType} —— 业务类型（业务类型为**文本输入**，不是下拉，取值如
  *       {@code DOC_VERSION_PUBLISH}）。</li>
  * </ul>
  */
@@ -31,7 +31,7 @@ public class WorkflowTaskQuery extends PageQuery {
 
     /**
      * 排序列：{@code businessNo} 业务单号、{@code assignedAt} 分配时间、{@code finishedAt} 完成时间。
-     * 与线上一致只有这三列可排序；给其它值（或为空）时按默认的分配时间倒序，不报错。
+     * 保持一致只有这三列可排序；给其它值（或为空）时按默认的分配时间倒序，不报错。
      */
     private String sortField;
 

@@ -1,24 +1,18 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
-import type { TabPaneName, TabsPaneContext } from 'element-plus'
+import { Close } from '@element-plus/icons-vue'
 
-import { useTabsStore, type TabItem } from '@/stores/tabs'
 import { HOME_PATH } from '@/router'
+import { useTabsStore, type TabItem } from '@/stores/tabs'
 
 const route = useRoute()
 const router = useRouter()
 const tabsStore = useTabsStore()
 const { tabs, activePath } = storeToRefs(tabsStore)
+const scrollRef = ref<HTMLElement | null>(null)
 
-/**
- * 当前标签的图标。对照线上系统：未选中的标签显示页面自身图标，
- * 选中的标签改用对勾图标（白底蓝框里的那只），一眼能看出当前在哪一页。
- */
-const ACTIVE_TAB_ICON = 'CircleCheckFilled'
-
-/** 当前路由对应的标签项；登录页、404 等 meta.hideInTabs 的页面不进标签，返回 null */
 function currentTab(): TabItem | null {
   if (route.meta.hideInTabs || !route.meta.title) {
     return null
@@ -31,13 +25,14 @@ function currentTab(): TabItem | null {
   }
 }
 
-// 路由变化即登记标签
 watch(
   () => route.path,
-  () => {
+  async () => {
     const tab = currentTab()
     if (tab) {
       tabsStore.addTab(tab)
+      await nextTick()
+      scrollActiveIntoView()
     }
   },
   { immediate: true },
@@ -47,27 +42,17 @@ function isActiveTab(tab: TabItem): boolean {
   return tab.path === activePath.value
 }
 
-function handleTabClick(pane: TabsPaneContext): void {
-  const path = String(pane.paneName)
-  if (path !== route.path) {
-    router.push(path)
+function handleTabClick(tab: TabItem): void {
+  if (tab.path !== route.path) {
+    router.push(tab.path)
   }
 }
 
-/**
- * 关闭标签。
- *
- * **允许把最后一个标签也关掉**（主页标签不固定、没有 affix），与线上的"关闭当前窗口"一致；
- * 关掉的是当前页时优先退到相邻标签；全部关完就回主页——路由一变，「主页」标签会重新登记出来。
- * 如果关掉的恰好是主页本身，那么路由不会变化、watch 不触发，这时就地把主页再登记回来，
- * 否则标签栏会一直空着。
- */
-function handleTabRemove(name: TabPaneName): void {
-  const path = String(name)
-  const index = tabs.value.findIndex((tab) => tab.path === path)
-  tabsStore.removeTab(path)
+function handleTabRemove(tab: TabItem): void {
+  const index = tabs.value.findIndex((item) => item.path === tab.path)
+  tabsStore.removeTab(tab.path)
 
-  if (path !== route.path) {
+  if (tab.path !== route.path) {
     return
   }
   const fallback = tabs.value[index - 1] ?? tabs.value[index]
@@ -76,94 +61,195 @@ function handleTabRemove(name: TabPaneName): void {
     return
   }
   if (route.path === HOME_PATH) {
-    const tab = currentTab()
-    if (tab) {
-      tabsStore.addTab(tab)
+    const homeTab = currentTab()
+    if (homeTab) {
+      tabsStore.addTab(homeTab)
     }
     return
   }
   router.push(HOME_PATH)
 }
+
+function scrollActiveIntoView(): void {
+  const container = scrollRef.value
+  const active = container?.querySelector<HTMLElement>('.tabs-bar__chip.is-active')
+  if (!container || !active) {
+    return
+  }
+  const left = active.offsetLeft - container.clientWidth / 2 + active.clientWidth / 2
+  container.scrollTo({ left: Math.max(left, 0), behavior: 'smooth' })
+}
+
+function handleWheel(event: WheelEvent): void {
+  if (!scrollRef.value || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+    return
+  }
+  scrollRef.value.scrollLeft += event.deltaY
+}
 </script>
 
 <template>
   <div class="tabs-bar">
-    <el-tabs
-      v-if="tabs.length"
-      :model-value="activePath"
-      type="card"
-      @tab-click="handleTabClick"
-      @tab-remove="handleTabRemove"
-    >
-      <el-tab-pane v-for="tab in tabs" :key="tab.path" :name="tab.path" closable>
-        <template #label>
-          <span class="tabs-bar__label">
-            <el-icon v-if="tab.icon || isActiveTab(tab)" class="tabs-bar__icon">
-              <component :is="isActiveTab(tab) ? ACTIVE_TAB_ICON : tab.icon" />
-            </el-icon>
-            <span>{{ tab.title }}</span>
-          </span>
-        </template>
-      </el-tab-pane>
-    </el-tabs>
+    <span class="tabs-bar__label">最近打开</span>
+    <div ref="scrollRef" class="tabs-bar__scroll" @wheel="handleWheel">
+      <button
+        v-for="tab in tabs"
+        :key="tab.path"
+        class="tabs-bar__chip"
+        :class="{ 'is-active': isActiveTab(tab) }"
+        type="button"
+        @click="handleTabClick(tab)"
+      >
+        <span v-if="isActiveTab(tab)" class="tabs-bar__dot"></span>
+        <el-icon v-else-if="tab.icon" class="tabs-bar__icon">
+          <component :is="tab.icon" />
+        </el-icon>
+        <span class="tabs-bar__title">{{ tab.title }}</span>
+        <span
+          class="tabs-bar__close"
+          role="button"
+          tabindex="0"
+          aria-label="关闭标签"
+          @click.stop="handleTabRemove(tab)"
+          @keydown.enter.stop="handleTabRemove(tab)"
+        >
+          <el-icon><Close /></el-icon>
+        </span>
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .tabs-bar {
-  /* 标签行高度：标签与左右滚动箭头共用，箭头才不会按默认 44px 行高画偏 */
-  --tabs-bar-tab-height: 30px;
+  display: flex;
   flex: 0 0 auto;
-  padding: 6px 12px 0;
-  background-color: #ffffff;
-}
-
-.tabs-bar :deep(.el-tabs__header) {
-  margin: 0;
-}
-
-.tabs-bar :deep(.el-tabs__nav) {
-  border: none;
-}
-
-/* 标签样式对照线上：普通标签白底，当前标签蓝底白字；图标在文字左侧、与文字同色 */
-.tabs-bar :deep(.el-tabs__item) {
-  height: var(--tabs-bar-tab-height);
-  font-size: 13px;
-  line-height: var(--tabs-bar-tab-height);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 3px;
-}
-
-.tabs-bar :deep(.el-tabs__item + .el-tabs__item) {
-  margin-left: 6px;
-}
-
-.tabs-bar :deep(.el-tabs__item.is-active) {
-  color: #ffffff;
-  background-color: #3badf0;
-  border-color: #3badf0;
+  gap: 14px;
+  align-items: center;
+  height: 48px;
+  padding: 0 28px;
+  overflow: hidden;
+  border-bottom: 1px solid rgb(214 203 184 / 45%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
 }
 
 .tabs-bar__label {
-  display: inline-flex;
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--ink-300);
+  text-transform: uppercase;
+}
+
+.tabs-bar__scroll {
+  display: flex;
+  flex: 1;
+  gap: 7px;
   align-items: center;
-  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs-bar__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs-bar__chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  height: 31px;
+  padding: 0 9px 0 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-500);
+  white-space: nowrap;
+  cursor: pointer;
+  background: rgb(255 253 249 / 55%);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.tabs-bar__chip:hover {
+  color: var(--ink-800);
+  background: var(--paper-50);
+  border-color: var(--line);
+}
+
+.tabs-bar__chip.is-active {
+  color: #fdf8ef;
+  background: var(--ink-900);
+  border-color: var(--ink-900);
+  box-shadow: 0 8px 16px -14px rgb(23 36 31 / 80%);
+}
+
+.tabs-bar__dot {
+  width: 5px;
+  height: 5px;
+  background: var(--accent-500);
+  border-radius: 50%;
 }
 
 .tabs-bar__icon {
-  font-size: 14px;
+  font-size: 13px;
+  color: var(--ink-400);
 }
 
-/* 左右滚动箭头：Element Plus 按大尺寸标签写死 44px 行高，这里与标签同高才居中；
-   卡片模式下标签自带 -1px 上移，箭头同步上移 1px 才能与标签逐像素对齐 */
-.tabs-bar :deep(.el-tabs__nav-prev),
-.tabs-bar :deep(.el-tabs__nav-next) {
-  top: -1px;
-  display: flex;
+.tabs-bar__title {
+  transform: translateY(-1px);
+}
+
+.tabs-bar__close {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: var(--tabs-bar-tab-height);
-  line-height: var(--tabs-bar-tab-height);
+  width: 16px;
+  height: 16px;
+  margin-left: 1px;
+  font-size: 10px;
+  color: var(--ink-300);
+  border-radius: 50%;
+  opacity: 0;
+  transition:
+    opacity 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.tabs-bar__chip:hover .tabs-bar__close,
+.tabs-bar__chip.is-active .tabs-bar__close {
+  opacity: 1;
+}
+
+.tabs-bar__close:hover {
+  color: var(--ink-800);
+  background: rgb(255 255 255 / 16%);
+}
+
+.tabs-bar__chip.is-active .tabs-bar__close {
+  color: rgb(253 248 239 / 55%);
+}
+
+.tabs-bar__chip.is-active .tabs-bar__close:hover {
+  color: #fdf8ef;
+}
+
+@media (max-width: 1100px) {
+  .tabs-bar {
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 820px) {
+  .tabs-bar__label {
+    display: none;
+  }
 }
 </style>

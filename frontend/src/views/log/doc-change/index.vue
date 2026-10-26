@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import { pageDocChangeLogs } from '@/api/audit'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { changeTypeLabel } from '@/constants/document'
 import type { DocChangeLogRow } from '@/types/audit'
 
 /**
  * 文档变更日志（需求 M08-005、M08-006：展示变更摘要及变更前/变更后信息）。
  *
- * 列按线上 /docChangeLogs：日志ID、文档、版本号、变更类型、变更摘要、操作人、
- * 变更前、变更后、变更时间（线上"文档"与"版本"两列显示的是ID，本项目显示编号/名称与版本号，
- * 筛选项也按编号与版本号，与需求 M08-006 的原文一致）。
+ * 列：日志ID、文档、版本号、变更类型、变更摘要、操作人、变更前、变更后、变更时间。
+ * 文档与版本两列显示编号/名称与版本号，筛选项也按编号与版本号，便于直接定位。
  *
- * 「变更前」「变更后」照线上原样展示 JSON 快照（空值显示 `-`），鼠标悬停看全文——
+ * 「变更前」「变更后」照原样展示 JSON 快照（空值显示 `-`），鼠标悬停看全文——
  * 这两列放在一起就是"变更前后对比"，比如归档前后、发布前后的字段差。
- * 变更类型是下拉（线上是文本输入，要按码值输入才查得到，页面上显示的却是中文）。
+ * 变更类型是下拉（业务类型为文本输入，要按码值输入才查得到，页面上显示的却是中文）。
  */
 defineOptions({ name: 'LogDocChangeIndex' })
 
@@ -43,6 +43,9 @@ const changeTypeOptions = [
   'APPROVE',
   'REJECT',
 ].map((value) => ({ value, label: changeTypeLabel(value) }))
+
+const filterExpanded = ref(false)
+const moreActive = computed(() => (query.versionNo ? 1 : 0) + (dateRange.value ? 1 : 0))
 
 onMounted(loadLogs)
 
@@ -79,6 +82,7 @@ function handleReset(): void {
   query.changeType = ''
   query.operatorName = ''
   dateRange.value = null
+  filterExpanded.value = false
   handleSearch()
 }
 </script>
@@ -86,46 +90,52 @@ function handleReset(): void {
 <template>
   <div class="log-page">
     <el-card shadow="never">
-      <el-form :inline="true" @submit.prevent>
-        <el-form-item label="文档编号">
-          <el-input v-model="query.docNo" placeholder="文档编号" clearable style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="版本号">
-          <el-input v-model="query.versionNo" placeholder="版本号" clearable style="width: 120px" />
-        </el-form-item>
-        <el-form-item label="变更类型">
-          <el-select v-model="query.changeType" placeholder="变更类型" clearable style="width: 150px">
-            <el-option
-              v-for="item in changeTypeOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #primary>
+          <el-form-item label="文档编号">
+            <el-input v-model="query.docNo" placeholder="文档编号" clearable />
+          </el-form-item>
+          <el-form-item label="变更类型">
+            <el-select v-model="query.changeType" placeholder="变更类型" clearable>
+              <el-option
+                v-for="item in changeTypeOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="操作人">
+            <el-input v-model="query.operatorName" placeholder="操作人" clearable />
+          </el-form-item>
+        </template>
+
+        <template #more>
+          <el-form-item label="版本号">
+            <el-input v-model="query.versionNo" placeholder="版本号" clearable />
+          </el-form-item>
+          <el-form-item class="filter-extra__wide" label="变更时间">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="操作人">
-          <el-input v-model="query.operatorName" placeholder="操作人" clearable style="width: 130px" />
-        </el-form-item>
-        <el-form-item label="变更时间">
-          <el-date-picker
-            v-model="dateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            style="width: 260px"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+          </el-form-item>
+        </template>
+      </FilterLayout>
     </el-card>
 
     <el-card class="log-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="id" label="日志ID" width="90" />
         <el-table-column label="文档" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">

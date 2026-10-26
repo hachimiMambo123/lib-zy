@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 部门详情（对应线上部门管理右侧信息区：部门编码、上级部门、负责人、排序、状态、更新时间、备注）。
+ * 部门详情（对应系统部门管理右侧信息区：部门编码、上级部门、负责人、排序、状态、更新时间、备注）。
  */
 @Data
 public class DeptDetailVo {
@@ -28,7 +28,7 @@ public class DeptDetailVo {
     /** 负责人用户ID */
     private Long leaderUserId;
 
-    /** 负责人「姓名 / 账号」，与线上展示口径一致 */
+    /** 负责人「姓名 / 账号」，与页面展示口径一致 */
     private String leaderName;
 
     /** 排序号 */

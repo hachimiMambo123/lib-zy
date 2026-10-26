@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 系统菜单权限（{@code sys_menu}）。
+ * 菜单权限（{@code sys_menu}）。
  *
  * <p>导航、路由、权限标识三个用途共用这一张表：
  * {@code path} 是前端路由路径，{@code component} 是视图路径，{@code permission_code}

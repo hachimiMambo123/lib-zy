@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * 文档访问日志写入（AGENTS.md 第 7 节"审计"）。
+ * 文档访问日志写入。
  *
  * <p>写入方是真正执行访问动作的代码：文件服务的在线预览与下载（模块九）、
  * 文档详情的查看与历史版本浏览（模块五）。调用方传入文档与版本 ID、访问类型与操作人。

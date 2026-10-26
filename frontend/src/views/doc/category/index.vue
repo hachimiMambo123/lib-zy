@@ -44,15 +44,15 @@ import type {
 /**
  * 分类管理（需求 M04-001 ~ M04-009）。
  *
- * 结构与交互对照线上系统 /categoryManagement：
+ * 页面结构：
  *   - 左侧「分类树」卡片：新增分类按钮 + 分类树（节点显示分类名称与编码）；
  *   - 右侧「分类详情」卡片：标题为「名称(ID: x)」，按钮依次为
  *     新增子类、添加权限、编辑、新增自定义字段、删除；
  *     下面是基础信息（分类编码、版本规则、状态、排序）、「扩展字段」表格（本级可维护、继承只读）、
  *     「当前权限」表格（主体类型 / 主体 / 查看 / 下载 / 上传版本 / 编辑元数据 / 发布 / 可审核 / 作废归档）；
- *   - 四个弹窗的字段与文案都照线上：新增/编辑分类、新增权限规则、新增/编辑扩展字段。
+ *   - 四个弹窗的字段与文案保持统一：新增/编辑分类、新增权限规则、新增/编辑扩展字段。
  *
- * 服务端口径（线上看不到、由后端给出明确原因）：
+ * 服务端口径（系统看不到、由后端给出明确原因）：
  *   - 删除要满足"无下级分类、无文档归属"；停用要满足"没有启用中的子分类"；
  *   - 继承字段只读，编辑 / 启停 / 删除都只对本级字段生效；
  *   - 已录过值的扩展字段拒绝删除，提示改为停用。
@@ -602,7 +602,7 @@ function actionValue(row: PermissionRule, key: string): number {
             <strong>扩展字段</strong>
             <span class="section__note">继承字段只读，本级字段可维护。</span>
           </div>
-          <el-table :data="fields" border>
+          <el-table scrollbar-always-on :data="fields" border>
             <el-table-column prop="fieldName" label="字段名称" min-width="140" />
             <el-table-column prop="fieldCode" label="字段编码" min-width="140" />
             <el-table-column label="来源分类" min-width="140">
@@ -651,7 +651,7 @@ function actionValue(row: PermissionRule, key: string): number {
             <strong>当前权限</strong>
             <span class="section__note">配置该分类下文档的权限。</span>
           </div>
-          <el-table :data="rules" border empty-text="暂无权限规则，点击上方「添加权限」按钮配置">
+          <el-table scrollbar-always-on :data="rules" border empty-text="暂无权限规则，点击上方「添加权限」按钮配置">
             <el-table-column label="主体类型" width="100">
               <template #default="{ row }">{{ subjectTypeLabel(row.subjectType) }}</template>
             </el-table-column>
@@ -828,21 +828,56 @@ function actionValue(row: PermissionRule, key: string): number {
 <style scoped>
 .category-page {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  gap: 16px;
+  align-items: stretch;
+  min-height: 0;
 }
 
 .category-page__tree {
+  display: flex;
+  max-height: calc(100vh - 174px);
   flex: 0 0 300px;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .category-page__detail {
+  display: flex;
+  max-height: calc(100vh - 174px);
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+}
+
+.category-page__tree :deep(.el-card__body),
+.category-page__detail :deep(.el-card__body) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 1180px) {
+  .category-page {
+    display: block;
+    height: auto;
+  }
+
+  .category-page__tree {
+    max-height: 320px;
+    margin-bottom: 12px;
+  }
+
+  .category-page__detail {
+    min-height: 420px;
+  }
 }
 
 .card-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
@@ -854,6 +889,7 @@ function actionValue(row: PermissionRule, key: string): number {
 
 .card-header__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

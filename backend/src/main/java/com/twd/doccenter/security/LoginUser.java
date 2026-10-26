@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * 登录态用户。
  *
- * <p>刻意只放基础类型：本对象会以 JSON 形式缓存在 Redis 里，字段保持简单可以避开
+ * <p>只放基础类型：本对象会以 JSON 形式缓存在 Redis 里，字段保持简单可以避开
  * 序列化模块问题。权限标识集合与 {@code sys_menu.permission_code} 对齐。
  */
 @Data

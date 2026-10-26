@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 权限规则（「当前权限」表格的一行）。
  *
- * <p>七个动作列与线上一致：查看、下载、上传版本、编辑元数据、发布、可审核、作废/归档。
+ * <p>七个动作列保持一致：查看、下载、上传版本、编辑元数据、发布、可审核、作废/归档。
  */
 @Data
 public class PermissionRuleVo {

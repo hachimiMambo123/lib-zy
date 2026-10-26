@@ -16,25 +16,26 @@ import {
   updateRole,
   updateRoleStatus,
 } from '@/api/system'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { DATA_SCOPE_OPTIONS, STATUS_OPTIONS, dataScopeLabel, statusLabel } from '@/constants/system'
 import type { DeptNode, MenuNode, RoleRow } from '@/types/system'
 
 /**
  * 角色管理（需求 M03-015 ~ M03-019）。
  *
- * 结构与交互对照线上系统 /roleManagement：
+ * 页面结构：
  *   - 筛选：角色名称、角色编码、状态 + 查询 / 重置；列表列：角色名称、角色编码、数据范围、状态、备注、创建时间；
  *   - 行操作：菜单、部门范围、编辑、停用/启用、删除；
  *   - 新增/编辑是抽屉：角色名称、角色编码（都必填）、数据范围、状态、备注；
  *   - 「菜单」与「部门范围」各是一个抽屉，里面是带复选框的树，保存即整表覆盖。
  *
- * 树的勾选模式（线上界面上叫「父子级联动」）：默认**不联动**（逐个勾选），
+ * 树的勾选模式（界面上叫「父子级联动」）：默认**不联动**（逐个勾选），
  * 因为"只授目录与菜单、不授下面的按钮"这种授权在联动模式下表达不出来——
  * 勾上父节点会连带勾上全部子节点，回显时也只能把整棵子树还原成"全选"。
  * 需要"勾上目录等于授予整棵子树"时打开联动开关即可；保存时联动模式会一并提交半选的父节点，
  * 保证授权后的导航树能完整渲染出层级。
  *
- * 角色权限一变化，后端会让该角色下所有用户的会话失效（AGENTS.md 第 7 节），
+ * 角色权限一变化，后端会让该角色下所有用户的会话失效，
  * 因此保存菜单/部门范围后，相关用户需要重新登录。
  */
 defineOptions({ name: 'SystemRoleIndex' })
@@ -296,29 +297,27 @@ async function handleDelete(row: RoleRow): Promise<void> {
 <template>
   <div class="page">
     <el-card shadow="never">
-      <div class="toolbar">
-        <el-button v-permission="'system:role:add'" type="primary" @click="openCreate">新增角色</el-button>
-      </div>
+      <FilterLayout title="角色列表" :expanded="false" @search="handleSearch" @reset="handleReset">
+        <template #toolbar>
+          <el-button v-permission="'system:role:add'" type="primary" @click="openCreate">新增角色</el-button>
+        </template>
 
-      <el-form :inline="true" class="filter-form" @submit.prevent>
-        <el-form-item label="角色名称">
-          <el-input v-model="query.roleName" placeholder="角色名称" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="角色编码">
-          <el-input v-model="query.roleCode" placeholder="角色编码" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="状态" clearable class="filter-form__select">
-            <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+        <template #primary>
+          <el-form-item label="角色名称">
+            <el-input v-model="query.roleName" placeholder="角色名称" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="角色编码">
+            <el-input v-model="query.roleCode" placeholder="角色编码" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" placeholder="状态" clearable>
+              <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+        </template>
+      </FilterLayout>
 
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="roleName" label="角色名称" min-width="120" />
         <el-table-column prop="roleCode" label="角色编码" min-width="130" />
         <el-table-column label="数据范围" min-width="120">
@@ -440,21 +439,6 @@ async function handleDelete(row: RoleRow): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.filter-form {
-  margin-bottom: 4px;
-}
-
-.filter-form__select {
-  width: 160px;
 }
 
 .full-width {

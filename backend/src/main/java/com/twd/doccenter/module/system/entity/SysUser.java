@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * 系统用户（{@code sys_user}）。
  *
  * <p>表中还留有企微／钉钉的 userid 列，本期只做本地账号体系，这些列不映射、不读写
- * （见 AGENTS.md 第 2 节，外部审批平台不在本期范围）。
+ * （，外部审批平台不在本期范围）。
  *
  * <p>{@code created_at} / {@code updated_at} 由数据库默认值维护，插入与更新时都不手工赋值。
  */

@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * 版本号生成的单元测试（需求 M06-001）。
  *
- * <p>口径取自线上「版本规则」页里那五条现成规则：字母递增 A→B→…→Z→AA→AB→AZ→BA、
+ * <p>口径取自「版本规则」页里那五条现成规则：字母递增 A→B→…→Z→AA→AB→AZ→BA、
  * 主版本递增 1.0→2.0、主次版本递增 1.0→1.1（可升主版本）、日期+流水 20260423-001、
  * 手工输入按正则校验。不依赖 Spring 与数据库。
  */

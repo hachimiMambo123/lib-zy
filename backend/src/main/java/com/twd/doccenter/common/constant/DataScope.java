@@ -1,10 +1,10 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 角色数据范围字典：{@code sys_role.data_scope}（AGENTS.md 第 6 节）。
+ * 角色数据范围字典：{@code sys_role.data_scope}。
  *
  * <p>取值 5（自定义部门）时以 {@code sys_role_dept_scope} 为准，其余取值按部门层级推导。
- * 页面上的显示顺序与线上系统一致（由大到小）：全部数据、本部门及下级、本部门、本人数据、自定义部门。
+ * 页面上的显示顺序保持一致（由大到小）：全部数据、本部门及下级、本部门、本人数据、自定义部门。
  */
 public final class DataScope {
 

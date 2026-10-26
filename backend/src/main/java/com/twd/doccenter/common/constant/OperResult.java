@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 操作结果字典：{@code sys_oper_log.operation_result}（AGENTS.md 第 6 节）。
+ * 操作结果字典：{@code sys_oper_log.operation_result}。
  */
 public final class OperResult {
 

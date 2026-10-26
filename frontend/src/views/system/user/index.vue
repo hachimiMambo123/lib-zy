@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type UploadFile } from 'element-plus'
 
 import {
@@ -15,24 +15,24 @@ import {
   updateUser,
   updateUserStatus,
 } from '@/api/system'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { STATUS_OPTIONS, statusLabel } from '@/constants/system'
 import type { DeptNode, RoleOption, UserImportResult, UserRow } from '@/types/system'
 
 /**
  * 用户管理（需求 M03-001 ~ M03-008）。
  *
- * 结构与交互对照线上系统 /userManagement：
+ * 页面结构：
  *   - 顶部两个入口：新增用户、用户导入（导入直接选表格文件，没有中间弹窗）；
  *   - 筛选：登录账号、真实姓名、部门、状态 + 查询 / 重置；
  *   - 列表列：登录账号、真实姓名、手机号、邮箱、部门、岗位/职务、状态、最后登录、创建时间；
  *   - 行操作：角色、编辑、停用/启用、重置密码、删除；
  *   - 新增/编辑是抽屉，字段：登录账号（仅新增可填）、真实姓名、手机号、邮箱、部门、岗位/职务、角色、状态、备注。
  *
- * 两处与线上相同的"不弹确认"行为：停用/启用点击即生效（线上如此）；
- * 重置密码与删除则要二次确认，文案也照线上（「确定将用户「X」的密码重置为默认密码？」/「确定删除用户「X」？」）。
+ * 两处交互的"不弹确认"行为：停用/启用点击即生效（如此）；
+ * 重置密码与删除则要二次确认，文案保持一致（「确定将用户「X」的密码重置为默认密码？」/「确定删除用户「X」？」）。
  *
- * 权限：按钮用 v-permission 按权限标识显隐，服务端还会再校验一次
- * （AGENTS.md 第 7 节：前端隐藏只是体验，不是权限）。
+ * 权限：按钮用 v-permission 按权限标识显隐，服务端还会再校验一次。
  */
 defineOptions({ name: 'SystemUserIndex' })
 
@@ -47,6 +47,8 @@ const query = reactive({
   deptId: null as number | null,
   status: null as number | null,
 })
+const filterExpanded = ref(false)
+const moreActive = computed(() => (query.deptId ? 1 : 0))
 
 const deptOptions = ref<Array<{ id: number; deptName: string }>>([])
 const roleOptions = ref<RoleOption[]>([])
@@ -87,10 +89,11 @@ function handleReset(): void {
   query.realName = ''
   query.deptId = null
   query.status = null
+  filterExpanded.value = false
   handleSearch()
 }
 
-/** 部门下拉用扁平列表（与线上一致）：只显示部门名称 */
+/** 部门下拉用扁平列表（保持一致）：只显示部门名称 */
 async function loadDeptOptions(): Promise<void> {
   try {
     const tree = await getDeptTree()
@@ -324,7 +327,7 @@ const importing = ref(false)
 const importResult = ref<UserImportResult | null>(null)
 
 /**
- * 选择表格文件即上传（与线上一致：点「用户导入」直接开文件选择框，没有中间弹窗）。
+ * 选择表格文件即上传（保持一致：点「用户导入」直接开文件选择框，没有中间弹窗）。
  * 上传完成后无论成功失败都弹结果框：失败时逐行列出原因，成功时给出条数。
  */
 async function handleImportFile(uploadFile: UploadFile): Promise<void> {
@@ -359,43 +362,51 @@ function canDelete(row: UserRow): boolean {
 <template>
   <div class="page">
     <el-card shadow="never">
-      <div class="toolbar">
-        <el-button v-permission="'system:user:add'" type="primary" @click="openCreate">新增用户</el-button>
-        <el-upload
-          v-permission="'system:user:add'"
-          :auto-upload="false"
-          :show-file-list="false"
-          accept=".xlsx,.xls"
-          :on-change="handleImportFile"
-        >
-          <el-button :loading="importing">用户导入</el-button>
-        </el-upload>
-      </div>
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        title="用户列表"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #toolbar>
+          <el-button v-permission="'system:user:add'" type="primary" @click="openCreate">新增用户</el-button>
+          <el-upload
+            v-permission="'system:user:add'"
+            :auto-upload="false"
+            :show-file-list="false"
+            accept=".xlsx,.xls"
+            :on-change="handleImportFile"
+          >
+            <el-button :loading="importing">用户导入</el-button>
+          </el-upload>
+        </template>
 
-      <el-form :inline="true" class="filter-form" @submit.prevent>
-        <el-form-item label="登录账号">
-          <el-input v-model="query.username" placeholder="登录账号" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="真实姓名">
-          <el-input v-model="query.realName" placeholder="真实姓名" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="部门">
-          <el-select v-model="query.deptId" placeholder="部门" clearable class="filter-form__select">
-            <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.deptName" :value="dept.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="状态" clearable class="filter-form__select">
-            <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+        <template #primary>
+          <el-form-item label="登录账号">
+            <el-input v-model="query.username" placeholder="登录账号" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="真实姓名">
+            <el-input v-model="query.realName" placeholder="真实姓名" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" placeholder="状态" clearable>
+              <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+        </template>
 
-      <el-table v-loading="loading" :data="tableData" border>
+        <template #more>
+          <el-form-item label="部门">
+            <el-select v-model="query.deptId" placeholder="部门" clearable>
+              <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.deptName" :value="dept.id" />
+            </el-select>
+          </el-form-item>
+        </template>
+      </FilterLayout>
+
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="username" label="登录账号" min-width="110" />
         <el-table-column prop="realName" label="真实姓名" min-width="100" />
         <el-table-column prop="mobile" label="手机号" min-width="120" />
@@ -407,7 +418,7 @@ function canDelete(row: UserRow): boolean {
         </el-table-column>
         <el-table-column prop="lastLoginTime" label="最后登录" min-width="160" />
         <el-table-column prop="createdAt" label="创建时间" min-width="160" />
-        <el-table-column label="操作" width="290" fixed="right">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-button v-permission="'system:user:assignRole'" link type="primary" @click="openRoleDialog(row)">
               角色
@@ -490,7 +501,7 @@ function canDelete(row: UserRow): boolean {
       </template>
     </el-drawer>
 
-    <!-- 分配角色：角色名称（编码），与线上展示口径一致 -->
+    <!-- 分配角色：角色名称（编码），与页面展示口径一致 -->
     <el-dialog v-model="roleDialogVisible" title="分配角色" width="420px">
       <p class="dialog-subtitle">
         {{ roleDialogTarget?.username }} / {{ roleDialogTarget?.realName }}
@@ -513,7 +524,7 @@ function canDelete(row: UserRow): boolean {
         <p v-if="importResult.failureCount > 0" class="import-tip">
           存在问题时整批不会导入，请修正后重新上传。
         </p>
-        <el-table v-if="importResult.errors.length" :data="importResult.errors" border max-height="320">
+        <el-table scrollbar-always-on v-if="importResult.errors.length" :data="importResult.errors" border max-height="320">
           <el-table-column prop="rowNum" label="行号" width="80" />
           <el-table-column prop="message" label="原因" />
         </el-table>
@@ -530,21 +541,6 @@ function canDelete(row: UserRow): boolean {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.filter-form {
-  margin-bottom: 4px;
-}
-
-.filter-form__select {
-  width: 160px;
 }
 
 .full-width {

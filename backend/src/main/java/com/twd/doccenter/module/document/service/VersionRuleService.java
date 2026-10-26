@@ -56,7 +56,7 @@ public class VersionRuleService {
     private static final String BIZ_STATUS = "VERSION_RULE_UPDATE_STATUS";
     private static final String BIZ_DELETE = "VERSION_RULE_DELETE";
 
-    /** 系统默认版本规则的配置键 */
+    /** 默认版本规则的配置键 */
     private static final String CONFIG_DEFAULT_RULE_CODE = "doc.defaultVersionRuleCode";
 
     private final DocVersionRuleMapper versionRuleMapper;
@@ -187,7 +187,7 @@ public class VersionRuleService {
     /**
      * 挑出这次生成版本号要用的规则（需求 M06-002）。
      *
-     * <p>优先级：文档自身绑定的规则 → 分类绑定的默认规则 → 系统默认规则
+     * <p>优先级：文档自身绑定的规则 → 分类绑定的默认规则 → 默认规则
      * （{@code sys_config.doc.defaultVersionRuleCode}）。绑定的规则被停用时<b>不静默降级</b>：
      * 换一条规则生成出来的版本号会让同一批文件出现两套编号，直接失败并说明该改哪一处。
      *
@@ -223,10 +223,10 @@ public class VersionRuleService {
         DocVersionRule rule = versionRuleMapper.selectOne(Wrappers.<DocVersionRule>lambdaQuery()
                 .eq(DocVersionRule::getRuleCode, defaultCode));
         if (rule == null) {
-            throw new BizException("系统默认版本号规则（" + defaultCode + "）不存在，请检查配置");
+            throw new BizException("默认版本号规则（" + defaultCode + "）不存在，请检查配置");
         }
         if (!isEnabled(rule)) {
-            throw new BizException("系统默认版本号规则（" + defaultCode + "）已停用，请启用或改配置");
+            throw new BizException("默认版本号规则（" + defaultCode + "）已停用，请启用或改配置");
         }
         return rule;
     }

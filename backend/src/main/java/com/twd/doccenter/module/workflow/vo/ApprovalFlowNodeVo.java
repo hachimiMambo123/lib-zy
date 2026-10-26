@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 审批流转节点（文档详情「审批流程」页签的节点表一行，来源 {@code wf_approval_log}）。
  *
- * <p>五列与线上一致：节点、审批人、结果、审批时间、意见。
+ * <p>五列保持一致：节点、审批人、结果、审批时间、意见。
  * 节点取动作类型（{@code CREATE} / {@code SUBMIT} / {@code APPROVE} / {@code REJECT}），
  * 结果取动作后的实例状态（1待提交 2提交中 3审核中 4已通过 5已驳回…），
  * 两者都由前端按字典翻译成中文。

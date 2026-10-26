@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 版本类型字典：{@code doc_version.version_type}（AGENTS.md 第 6 节）。
+ * 版本类型字典：{@code doc_version.version_type}。
  */
 public final class DocVersionType {
 

@@ -37,12 +37,12 @@ import java.util.function.Consumer;
 /**
  * 文档版本管理（需求 M05-009、M05-010）。
  *
- * <p>三条铁律（AGENTS.md 第 6 节）在这里落地：
+ * <p>三条铁律在这里落地：
  * <ul>
- *   <li><b>版本号由规则生成</b>：文档级规则 → 分类规则 → 系统默认，交给模块六的
+ *   <li><b>版本号由规则生成</b>：文档级规则 → 分类规则 → 默认，交给模块六的
  *       {@code VersionRuleService.resolveRule} 与 {@code VersionNumberGenerator}；</li>
  *   <li><b>版本序号在文档内递增，靠唯一索引兜底</b>：先查最大值再插入，撞上唯一索引就重试
- *       （最多 {@value #MAX_SEQ_RETRY} 次），不用"先查后写"裸奔；</li>
+ *       （最多 {@value #MAX_SEQ_RETRY} 次），不使用"先查后写"的方式；</li>
  *   <li><b>同一文档只能有一条当前版本</b>：发布新版本时在同一事务里更新
  *       {@code doc_version.is_current} 与 {@code doc_document.current_version_id}、{@code latest_version_no}。</li>
  * </ul>

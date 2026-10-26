@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * 分类接口（需求 M04-001 ~ M04-005）。
  *
- * <p>权限标识与线上「分类管理」页的按钮一一对应：分类树与详情 {@code doc:category:view}、
+ * <p>权限标识与「分类管理」页的按钮一一对应：分类树与详情 {@code doc:category:view}、
  * 新增 {@code doc:category:add}、编辑 {@code doc:category:edit}、删除 {@code doc:category:delete}。
  * 扩展字段走 {@code doc:category:fieldConfig}、分类权限走 {@code doc:category:bindVersionRule}，
  * 分别在各自的 controller 里。

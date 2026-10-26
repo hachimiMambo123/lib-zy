@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 版本号规则类型字典：{@code doc_version_rule.rule_type}（AGENTS.md 第 6 节）。
+ * 版本号规则类型字典：{@code doc_version_rule.rule_type}。
  *
  * <p>{@link #CUSTOM} 是字典里的"自定义扩展预留"，本期不实现——配了它生成版本号时会被明确拒绝，
  * 而不是悄悄按别的规则生成一个版本号。

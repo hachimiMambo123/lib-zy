@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import { pageLoginLogs } from '@/api/audit'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { RESULT_OPTIONS, resultLabel, resultTagType } from '@/constants/audit'
 import type { LoginLogRow } from '@/types/audit'
 
 /**
  * 登录日志（需求 M08-001）。
  *
- * 列与筛选对照线上 /loginLogs：日志ID、用户ID、登录账号、登录结果、失败原因、客户端IP、
+ * 列与筛选项：日志ID、用户ID、登录账号、登录结果、失败原因、客户端IP、
  * 客户端、登录时间；筛选是登录账号、客户端IP、登录结果与时间范围
- * （线上的"用户ID"文本筛选没做：用户看的是账号，ID 还要先去用户管理里查，对定位问题没帮助）。
+ * （系统的"用户ID"文本筛选没做：用户看的是账号，ID 还要先去用户管理里查，对定位问题没帮助）。
  *
  * 「客户端」由服务端从 User-Agent 解析成"浏览器 / 操作系统"，悬停可看完整 UA。
  * 成功与失败都留痕——"密码错误、账号停用"这类异常登录正是靠失败原因一眼看出来的。
@@ -28,6 +29,9 @@ const query = reactive({
   ip: '',
   loginResult: null as number | null,
 })
+
+const filterExpanded = ref(false)
+const moreActive = computed(() => dateRange.value ? 1 : 0)
 
 onMounted(loadLogs)
 
@@ -62,6 +66,7 @@ function handleReset(): void {
   query.ip = ''
   query.loginResult = null
   dateRange.value = null
+  filterExpanded.value = false
   handleSearch()
 }
 </script>
@@ -69,38 +74,44 @@ function handleReset(): void {
 <template>
   <div class="log-page">
     <el-card shadow="never">
-      <el-form :inline="true" @submit.prevent>
-        <el-form-item label="登录账号">
-          <el-input v-model="query.username" placeholder="登录账号" clearable style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="客户端IP">
-          <el-input v-model="query.ip" placeholder="客户端IP" clearable style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="登录结果">
-          <el-select v-model="query.loginResult" placeholder="登录结果" clearable style="width: 120px">
-            <el-option v-for="item in RESULT_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="登录时间">
-          <el-date-picker
-            v-model="dateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            style="width: 260px"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #primary>
+          <el-form-item label="登录账号">
+            <el-input v-model="query.username" placeholder="登录账号" clearable />
+          </el-form-item>
+          <el-form-item label="客户端IP">
+            <el-input v-model="query.ip" placeholder="客户端IP" clearable />
+          </el-form-item>
+          <el-form-item label="登录结果">
+            <el-select v-model="query.loginResult" placeholder="登录结果" clearable>
+              <el-option v-for="item in RESULT_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+        </template>
+
+        <template #more>
+          <el-form-item class="filter-extra__wide" label="登录时间">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+            />
+          </el-form-item>
+        </template>
+      </FilterLayout>
     </el-card>
 
     <el-card class="log-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="id" label="日志ID" width="90" />
         <el-table-column label="用户ID" width="90">
           <template #default="{ row }">{{ row.userId ?? '-' }}</template>

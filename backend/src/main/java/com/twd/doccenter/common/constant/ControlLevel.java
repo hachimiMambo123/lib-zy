@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 受控级别字典：{@code doc_document.control_level}（AGENTS.md 第 6 节）。
+ * 受控级别字典：{@code doc_document.control_level}。
  */
 public final class ControlLevel {
 

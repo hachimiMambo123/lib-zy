@@ -34,11 +34,11 @@ import java.util.List;
 /**
  * 用户管理接口（需求 M03-001 ~ M03-008）。
  *
- * <p>权限标识与线上菜单里的按钮权限一致（见 {@code docs/页面清单.md} 第 3 节）：
+ * <p>权限标识与菜单里的按钮权限一致：
  * 查询 {@code system:user:view}、新增 {@code system:user:add}、编辑 {@code system:user:edit}、
  * 删除 {@code system:user:delete}、重置密码 {@code system:user:resetPassword}、
  * 启停 {@code system:user:updateStatus}、分配角色 {@code system:user:assignRole}。
- * 前端据此控制按钮显隐，服务端在这里再校验一次——前端隐藏不是权限（AGENTS.md 第 7 节）。
+ * 前端据此控制按钮显隐，服务端在这里再校验一次——前端隐藏不是权限。
  */
 @RestController
 @RequestMapping("/api/system/users")
@@ -122,7 +122,7 @@ public class UserController {
     /**
      * 用户批量导入（Excel）。
      *
-     * <p>权限沿用「新增用户」的标识：导入就是批量新增，线上也没有单独的导入权限标识。
+     * <p>权限沿用「新增用户」的标识：导入就是批量新增，没有单独的导入权限标识。
      * 校验不通过时整批不导入，只返回每行的原因（正文见 {@code UserImportService}）。
      */
     @PostMapping("/import")

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 
 import {
@@ -15,13 +15,14 @@ import {
   allowLabel,
   versionRuleTypeLabel,
 } from '@/constants/document'
+import FilterLayout from '@/components/FilterLayout.vue'
 import { statusLabel } from '@/constants/system'
 import type { VersionRule } from '@/types/document-config'
 
 /**
  * 版本规则（需求 M06-001、M06-002）。
  *
- * 结构与交互对照线上 /versionRule：
+ * 页面结构：
  *   - 筛选：规则名称、规则编码、规则类型、状态 + 查询 / 重置；
  *   - 顶部：新增规则；
  *   - 列表列：规则名称、规则编码、规则类型、格式模式、初始版本、流水号长度、日期格式、
@@ -30,7 +31,7 @@ import type { VersionRule } from '@/types/document-config'
  *   - 新增/编辑是抽屉：规则名称*、规则编码*、规则类型*、格式模式、正则表达式、初始版本、
  *     流水号长度、日期格式、允许手工输入、主版本递增、次版本递增、排序号、状态、描述、备注。
  *
- * 三个开关列按线上口径显示「允许 / 禁止」。删除前服务端会检查有没有分类或文档还绑着这条规则。
+ * 三个开关列按既定口径显示「允许 / 禁止」。删除前服务端会检查有没有分类或文档还绑着这条规则。
  */
 defineOptions({ name: 'DocVersionRuleIndex' })
 
@@ -45,6 +46,8 @@ const query = reactive({
   ruleType: null as number | null,
   status: null as number | null,
 })
+const filterExpanded = ref(false)
+const moreActive = computed(() => (query.ruleType !== null ? 1 : 0))
 
 onMounted(loadRules)
 
@@ -78,6 +81,7 @@ function handleReset(): void {
   query.ruleCode = ''
   query.ruleType = null
   query.status = null
+  filterExpanded.value = false
   handleSearch()
 }
 
@@ -248,16 +252,36 @@ async function handleDelete(row: VersionRule): Promise<void> {
 <template>
   <div class="rule-page">
     <el-card shadow="never">
-      <div class="filter-bar">
-        <el-form :inline="true" @submit.prevent>
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        title="版本列表"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #toolbar>
+          <el-button v-permission="'doc:versionRule:add'" type="primary" @click="openCreate">新增规则</el-button>
+        </template>
+
+        <template #primary>
           <el-form-item label="规则名称">
-            <el-input v-model="query.ruleName" placeholder="规则名称" clearable style="width: 160px" />
+            <el-input v-model="query.ruleName" placeholder="规则名称" clearable />
           </el-form-item>
           <el-form-item label="规则编码">
-            <el-input v-model="query.ruleCode" placeholder="规则编码" clearable style="width: 160px" />
+            <el-input v-model="query.ruleCode" placeholder="规则编码" clearable />
           </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" placeholder="状态" clearable>
+              <el-option label="启用" :value="1" />
+              <el-option label="停用" :value="0" />
+            </el-select>
+          </el-form-item>
+        </template>
+
+        <template #more>
           <el-form-item label="规则类型">
-            <el-select v-model="query.ruleType" placeholder="规则类型" clearable style="width: 160px">
+            <el-select v-model="query.ruleType" placeholder="规则类型" clearable>
               <el-option
                 v-for="item in VERSION_RULE_TYPE_OPTIONS"
                 :key="item.value"
@@ -266,23 +290,13 @@ async function handleDelete(row: VersionRule): Promise<void> {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="状态">
-            <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-              <el-option label="启用" :value="1" />
-              <el-option label="停用" :value="0" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch">查询</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-        <el-button v-permission="'doc:versionRule:add'" type="primary" @click="openCreate">新增规则</el-button>
-      </div>
+        </template>
+      </FilterLayout>
+
     </el-card>
 
     <el-card class="rule-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="ruleName" label="规则名称" min-width="140" />
         <el-table-column prop="ruleCode" label="规则编码" min-width="150" />
         <el-table-column label="规则类型" width="140">

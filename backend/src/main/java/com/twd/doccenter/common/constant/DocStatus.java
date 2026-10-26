@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 文档状态字典：{@code doc_document.status}（AGENTS.md 第 6 节）。
+ * 文档状态字典：{@code doc_document.status}。
  *
  * <p>合法流转（服务端逐一校验，不靠前端隐藏按钮）：
  * <pre>

@@ -57,7 +57,7 @@ import java.util.function.Function;
  *   <li><b>文件对象即存储里真实存在的对象</b>：上传失败不留 {@code doc_file_object} 行，
  *       只在操作日志与服务器日志里留痕，避免出现指向空对象的记录；</li>
  *   <li><b>对象键含 UUID</b>（{@code doc/yyyyMM/<uuid>.<后缀>}）：同名文件反复上传也不会互相覆盖
- *       （AGENTS.md 第 6 节）；</li>
+ *       ；</li>
  *   <li><b>大小上限与后缀白名单读 {@code sys_config}</b>：上限取
  *       {@code doc.maxUploadSizeMb} 与 Spring 兜底值中的较小者（Spring 的
  *       {@code max-file-size} 会先拦住更大的请求，取小值才不会给出与事实不符的提示）；</li>
@@ -295,8 +295,7 @@ public class FileService {
      * <ul>
      *   <li>文件挂在文档版本上：取所属文档，判可见性（部门数据范围 + 访问策略 + 权限规则）与该文档上的动作；</li>
      *   <li>文件还没回填到任何版本（通用上传后的中间态）：没有文档可判，**只允许上传人自己取，超管放行**。
-     *       否则有 {@code doc:document:view} 的账号拿 fileId 逐个试，就能读到别人刚上传、尚未归档的临时文件
-     *       （AGENTS.md 第 7 节：每个接口都要能说清"谁能调、能看到哪些数据"）。</li>
+     *       否则有 {@code doc:document:view} 的账号拿 fileId 逐个试，就能读到别人刚上传、尚未归档的临时文件。</li>
      * </ul>
      */
     private void requireFileAccess(DocFileObject file, DocFileVo owner, LoginUser user,

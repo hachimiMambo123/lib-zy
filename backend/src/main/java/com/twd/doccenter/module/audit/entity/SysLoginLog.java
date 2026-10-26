@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 系统登录日志（{@code sys_login_log}）。
  *
- * <p>日志类表只插入、不更新不删除（AGENTS.md 第 6 节）。登录成功与失败都要写：
+ * <p>日志类表只插入、不更新不删除。登录成功与失败都要写：
  * 失败时 {@code user_id} 允许为空（账号不存在时无从关联），{@code fail_reason} 记录原因。
  */
 @Data

@@ -1,6 +1,6 @@
 /**
  * 文档中心的码值与选项文案，取值与 doc_category_field.field_type、
- * doc_permission_rule.subject_type 一致（AGENTS.md 第 6 节），不要在页面里裸写数字。
+ * doc_permission_rule.subject_type 一致，不要在页面里裸写数字。
  */
 
 /** doc_category_field.field_type：1文本 2数字 3日期 4下拉 5布尔 */
@@ -32,7 +32,7 @@ export const PermissionSubjectType = {
   USER: 3,
 } as const
 
-/** 主体类型下拉，默认与线上一致为「部门」 */
+/** 主体类型下拉，默认保持一致为「部门」 */
 export const SUBJECT_TYPE_OPTIONS = [
   { value: PermissionSubjectType.ROLE, label: '角色' },
   { value: PermissionSubjectType.DEPT, label: '部门' },
@@ -44,8 +44,8 @@ export function subjectTypeLabel(subjectType: number | null | undefined): string
 }
 
 /**
- * 权限动作：字段名、列名与说明文案都取自线上「新增权限规则」弹窗里的七个开关。
- * 默认值也与线上一致：只有「查看」默认打开。
+ * 权限动作：字段名、列名与说明文案都取自「新增权限规则」弹窗里的七个开关。
+ * 默认值也保持一致：只有「查看」默认打开。
  */
 export const PERMISSION_ACTIONS = [
   { key: 'canView', label: '查看', description: '打开详情、预览和基础信息。', defaultValue: 1 },
@@ -62,7 +62,7 @@ export function yesNoLabel(value: number | null | undefined): string {
   return value === 1 ? '是' : '否'
 }
 
-/** 允许 / 禁止文案：版本规则列表里的三个开关按线上口径显示「允许 / 禁止」 */
+/** 允许 / 禁止文案：版本规则列表里的三个开关按既定口径显示「允许 / 禁止」 */
 export function allowLabel(value: number | null | undefined): string {
   return value === 1 ? '允许' : '禁止'
 }
@@ -77,7 +77,7 @@ export const VersionRuleType = {
   CUSTOM: 6,
 } as const
 
-/** 规则类型下拉与列表文案，顺序与线上一致 */
+/** 规则类型下拉与列表文案，顺序保持一致 */
 export const VERSION_RULE_TYPE_OPTIONS = [
   { value: VersionRuleType.ALPHA, label: '字母递增' },
   { value: VersionRuleType.MAJOR, label: '主版本递增' },

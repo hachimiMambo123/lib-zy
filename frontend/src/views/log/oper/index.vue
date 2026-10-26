@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import { pageOperLogs } from '@/api/audit'
 import {
@@ -11,18 +11,17 @@ import {
   resultLabel,
   resultTagType,
 } from '@/constants/audit'
+import FilterLayout from '@/components/FilterLayout.vue'
 import type { OperLogRow } from '@/types/audit'
 
 /**
  * 操作日志（需求 M08-002、M08-003）。
  *
- * 列按线上 /operLogs：日志ID、模块名称、业务类型、业务ID、操作人、结果、错误信息、
- * 客户端IP、操作时间。**没有请求方法/请求URI两列**：AGENTS.md 第 7 节与需求 M08 的业务规则
- * 都要求"不向前端暴露底层请求细节"，这两列在库里照常写入、排障时可查库，但不出现在页面上
- * （线上把这两列摆在列表里，本项目按规则不展示，差异记在 `docs/页面清单.md`）。
+ * 列：日志ID、模块名称、业务类型、业务ID、操作人、结果、错误信息、客户端IP、操作时间。
+ * **列表不展示请求方法与请求 URI**：按审计要求不向前端暴露底层请求细节，这两列在库里照常写入，
+ * 排障时可直接查库。
  *
- * 模块名称与业务类型库里存的是码值、页面显示中文；筛选项用下拉（线上是文本输入，
- * 要按码值输入才查得到），业务类型下拉可搜索。
+ * 模块名称与业务类型在库里存的是码值，页面显示中文；筛选项用下拉，业务类型下拉支持搜索。
  */
 defineOptions({ name: 'LogOperIndex' })
 
@@ -39,6 +38,9 @@ const query = reactive({
   operatorName: '',
   operationResult: null as number | null,
 })
+
+const filterExpanded = ref(false)
+const moreActive = computed(() => (query.bizId !== null ? 1 : 0) + (query.operationResult !== null ? 1 : 0) + (dateRange.value ? 1 : 0))
 
 onMounted(loadLogs)
 
@@ -77,6 +79,7 @@ function handleReset(): void {
   query.operatorName = ''
   query.operationResult = null
   dateRange.value = null
+  filterExpanded.value = false
   handleSearch()
 }
 </script>
@@ -84,58 +87,64 @@ function handleReset(): void {
 <template>
   <div class="log-page">
     <el-card shadow="never">
-      <el-form :inline="true" @submit.prevent>
-        <el-form-item label="模块名称">
-          <el-select v-model="query.moduleName" placeholder="模块名称" clearable style="width: 140px">
-            <el-option
-              v-for="item in OPER_MODULE_OPTIONS"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
+      <FilterLayout
+        v-model:expanded="filterExpanded"
+        has-more
+        :more-active="moreActive"
+        @search="handleSearch"
+        @reset="handleReset"
+      >
+        <template #primary>
+          <el-form-item label="模块名称">
+            <el-select v-model="query.moduleName" placeholder="模块名称" clearable>
+              <el-option
+                v-for="item in OPER_MODULE_OPTIONS"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="业务类型">
+            <el-select v-model="query.bizType" placeholder="业务类型" clearable filterable>
+              <el-option
+                v-for="item in OPER_BIZ_TYPE_OPTIONS"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="操作人">
+            <el-input v-model="query.operatorName" placeholder="操作人" clearable />
+          </el-form-item>
+        </template>
+
+        <template #more>
+          <el-form-item label="业务ID">
+            <el-input v-model.number="query.bizId" placeholder="业务ID" clearable />
+          </el-form-item>
+          <el-form-item label="操作结果">
+            <el-select v-model="query.operationResult" placeholder="操作结果" clearable>
+              <el-option v-for="item in RESULT_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item class="filter-extra__wide" label="操作时间">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="业务类型">
-          <el-select v-model="query.bizType" placeholder="业务类型" clearable filterable style="width: 180px">
-            <el-option
-              v-for="item in OPER_BIZ_TYPE_OPTIONS"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="业务ID">
-          <el-input v-model.number="query.bizId" placeholder="业务ID" clearable style="width: 120px" />
-        </el-form-item>
-        <el-form-item label="操作人">
-          <el-input v-model="query.operatorName" placeholder="操作人" clearable style="width: 130px" />
-        </el-form-item>
-        <el-form-item label="操作结果">
-          <el-select v-model="query.operationResult" placeholder="操作结果" clearable style="width: 120px">
-            <el-option v-for="item in RESULT_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="操作时间">
-          <el-date-picker
-            v-model="dateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            style="width: 260px"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+          </el-form-item>
+        </template>
+      </FilterLayout>
     </el-card>
 
     <el-card class="log-page__table" shadow="never">
-      <el-table v-loading="loading" :data="tableData" border>
+      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
         <el-table-column prop="id" label="日志ID" width="90" />
         <el-table-column label="模块名称" width="110">
           <template #default="{ row }">{{ operModuleLabel(row.moduleName) }}</template>

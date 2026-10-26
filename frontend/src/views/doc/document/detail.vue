@@ -75,14 +75,14 @@ import {
 /**
  * 文档详情（需求 M05-003、M05-008 ~ M05-014）。
  *
- * 结构与交互对照线上 /documentDetail/{id}：
+ * 页面结构：
  *   - 标题「文档详情（名称）」+ 返回；摘要区右侧是 编辑数据 / 归档 / 作废；
  *   - 摘要：分类、图号、所属部门、负责人、父级文档、直接子级、访问策略、密级、管控级别；
  *   - 当前版本：版本号 + 文件名 + 上传新版本 / 预览当前版本 / 下载当前版本；
  *   - 页签：概览、版本、权限、扩展字段、标签、审批流程、审计日志（访问日志 / 变更日志）。
  *
  * 审批相关的两处入口由模块七提供（与本页的其他功能同一形态）：
- *   - **版本行上的「提交审核」**：把草稿 / 已驳回的版本送审，线上这个按钮就在版本行的操作里；
+ *   - **版本行上的「提交审核」**：把草稿 / 已驳回的版本送审，该按钮就在版本行的操作里；
  *   - **审批流程页签**：版本筛选 + 审批状态 / 流程名称 / 当前节点 + 流转节点表。
  * 预览与下载走模块九的文件服务。
  */
@@ -141,9 +141,9 @@ const submitApprovalForm = reactive({ versionId: 0, versionNo: '', applyReason: 
 /**
  * 「当前版本」区在"还没有已发布版本"时退回展示的那条版本记录：最新的一条（按版本序号）。
  *
- * 为什么要有它：`detail.latestVersionNo` 由后端**在发布时**写入，传完初始版本还没发布时它是空，
- * 于是刚传完版本、版本页签里明明列着一条草稿版，顶部却写「还没有版本」、按钮还叫「上传初始版本」
- * （2026-09-24 实测）。已发布过的文档仍走 `latestVersionNo` 那条分支，口径不变。
+ * 用途：`detail.latestVersionNo` 由后端**在发布时**写入，传完初始版本还没发布时它是空，
+ * 于是刚传完版本、版本页签里明明列着一条草稿版，顶部却写「还没有版本」、按钮还叫「上传初始版本」。
+ * 已发布过的文档仍走 `latestVersionNo` 那条分支，口径不变。
  */
 const latestVersion = computed<DocumentVersion | null>(() => {
   if (!versions.value.length) {
@@ -159,7 +159,7 @@ watch(documentId, () => void loadAll())
  * 顶部标签的标题带上文档名。
  *
  * 标签是布局层的 TabsBar 按路由 meta.title 先登记的（那时还没取到文档），这里拿到文档名后再改；
- * 同一个视图会被打开成多个标签（不同文档），只叫「文档详情」分不清是哪一个（2026-09-24 实测）。
+ * 同一个视图会被打开成多个标签（不同文档），只叫「文档详情」分不清是哪一个。
  */
 watch(
   () => detail.value?.docName,
@@ -623,7 +623,7 @@ function isDateField(field: DocumentExtValue): boolean {
         </el-tab-pane>
 
         <el-tab-pane label="版本" name="version">
-          <el-table :data="versions" border>
+          <el-table scrollbar-always-on :data="versions" border>
             <el-table-column prop="versionNo" label="版本号" width="120" />
             <el-table-column label="类型" width="110">
               <template #default="{ row }">{{ docVersionTypeLabel(row.versionType) }}</template>
@@ -691,7 +691,7 @@ function isDateField(field: DocumentExtValue): boolean {
               新增规则
             </el-button>
           </div>
-          <el-table :data="rules" border empty-text="暂无数据">
+          <el-table scrollbar-always-on :data="rules" border empty-text="暂无数据">
             <el-table-column label="主体类型" width="100">
               <template #default="{ row }">{{ subjectTypeLabel(row.subjectType) }}</template>
             </el-table-column>
@@ -792,7 +792,7 @@ function isDateField(field: DocumentExtValue): boolean {
               <el-descriptions-item label="流程名称">{{ approvalFlow.flowName || '-' }}</el-descriptions-item>
               <el-descriptions-item label="当前节点">{{ approvalFlow.currentNode || '-' }}</el-descriptions-item>
             </el-descriptions>
-            <el-table :data="approvalFlow.nodes" border empty-text="暂无数据">
+            <el-table scrollbar-always-on :data="approvalFlow.nodes" border empty-text="暂无数据">
               <el-table-column label="节点" width="140">
                 <template #default="{ row }">{{ approvalActionTypeLabel(row.actionType) }}</template>
               </el-table-column>
@@ -816,7 +816,7 @@ function isDateField(field: DocumentExtValue): boolean {
         <el-tab-pane label="审计日志" name="audit">
           <el-tabs v-model="activeLogTab">
             <el-tab-pane label="访问日志" name="access">
-              <el-table :data="accessLogs" border empty-text="暂无数据">
+              <el-table scrollbar-always-on :data="accessLogs" border empty-text="暂无数据">
                 <el-table-column label="操作" width="120">
                   <template #default="{ row }">{{ docAccessTypeLabel(row.accessType) }}</template>
                 </el-table-column>
@@ -837,7 +837,7 @@ function isDateField(field: DocumentExtValue): boolean {
               </el-table>
             </el-tab-pane>
             <el-tab-pane label="变更日志" name="change">
-              <el-table :data="changeLogs" border empty-text="暂无数据">
+              <el-table scrollbar-always-on :data="changeLogs" border empty-text="暂无数据">
                 <el-table-column label="变更类型" width="120">
                   <template #default="{ row }">{{ changeTypeLabel(row.changeType) }}</template>
                 </el-table-column>

@@ -1,13 +1,13 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 审核实例状态字典：{@code wf_approval_instance.status}（AGENTS.md 第 6 节）。
+ * 审核实例状态字典：{@code wf_approval_instance.status}。
  *
  * <p>本地审核的取值路径：{@link #PENDING_SUBMIT} 待提交 --提交--> {@link #IN_PROGRESS} 审核中
  * --通过--> {@link #APPROVED} 已通过 / --驳回--> {@link #REJECTED} 已驳回。
  *
  * <p>{@link #SUBMITTING}、{@link #RECALLED}、{@link #CLOSED}、{@link #ERROR} 与业务记录状态同理，
- * 属于外部平台提交中 / 撤回 / 关闭 / 异常这几类本项目不产生的取值。
+ * 属于外部平台提交中 / 撤回 / 关闭 / 异常这几类本系统不产生的取值。
  */
 public final class ApprovalInstanceStatus {
 

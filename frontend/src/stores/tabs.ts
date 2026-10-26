@@ -11,7 +11,7 @@ export interface TabItem {
   icon?: string
 }
 
-/** 标签历史在浏览器本地的存储键（对照线上：线上也是把标签历史放 localStorage） */
+/** 标签历史在浏览器本地的存储键（：同样把标签历史放 localStorage） */
 const STORAGE_KEY = 'docCenter.tabs'
 
 /**
@@ -19,8 +19,8 @@ const STORAGE_KEY = 'docCenter.tabs'
  *
  * 缓存名单只取已打开且有组件名的标签，未打开过的页面不占内存。
  *
- * 标签历史会写到 localStorage，刷新后接着用（线上同样如此）；**退出登录时清掉**，
- * 避免下一个登录的人看到上一个人的页面标题（线上没有清，这里按不跨账号残留处理）。
+ * 标签历史会写到 localStorage，刷新后接着用（同样如此）；**退出登录时清掉**，
+ * 避免下一个登录的人看到上一个人的页面标题（系统没有清，这里按不跨账号残留处理）。
  */
 export const useTabsStore = defineStore('tabs', () => {
   const tabs = ref<TabItem[]>([])
@@ -45,7 +45,7 @@ export const useTabsStore = defineStore('tabs', () => {
    * 改某个标签的标题。
    *
    * 文档详情这类"一个视图会被打开成多个标签"的页面靠它把文档名带进标签——否则同时打开几份文档，
-   * 标签全叫「文档详情」分不清是哪一个（2026-09-24 实测）。改的是标签记录本身，
+   * 标签全叫「文档详情」分不清是哪一个。改的是标签记录本身，
    * 所以刷新后按历史恢复出来的标题也是带文档名的。
    */
   function setTitle(path: string, title: string): void {

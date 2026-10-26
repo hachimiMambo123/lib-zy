@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 文档访问类型字典：{@code doc_access_log.access_type}（AGENTS.md 第 6 节）。
+ * 文档访问类型字典：{@code doc_access_log.access_type}。
  *
  * <p>写入方是真正执行访问动作的模块：文件服务的在线预览与下载（模块九）记
  * {@link #PREVIEW} / {@link #DOWNLOAD_ORIGINAL} / {@link #DOWNLOAD_CONTROLLED}，

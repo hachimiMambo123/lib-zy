@@ -2,7 +2,7 @@
 
 > 本文件是本仓库的 AI 协作与开发指导书。任何在本仓库内工作的 AI Agent（以及新加入的开发人员）动手前先读完本文。
 > 文件名用 `AGENTS.md` 是工具约定（自动发现），不是笔误。
-> 最后更新：2026-09-25（第 10 节补"内置浏览器实测的两条限制与替代做法""接口测试只断言自己造的数据"）
+> 最后更新：2026-10-26（补演示数据脚本、首页扩展字段与 UI/UX 改版说明）
 
 ---
 
@@ -169,7 +169,8 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 │   └── 待办清单.md                   # 未完成项 / 待对照项 / 已定口径 / 会被问到的现象
 │
 ├── scripts/                         # 只放**跨平台**的东西，保证别的系统也能用
-│   └── init-local-data.sql          # 本地初始化数据：部门、角色、账号、菜单、系统配置
+│   ├── init-local-data.sql          # 本地初始化数据：部门、角色、账号、菜单、系统配置
+│   └── seed-demo-data.py            # 可重复执行的演示数据：文档、版本、文件、审批与日志
 │                                    # 启停脚本是本机自用的 .cmd，不入库（见第 3 节与 12.3 节）
 │
 ├── backend/                         # Spring Boot 3（Java 21，Maven 坐标 com.twd:doccenter）
@@ -203,7 +204,7 @@ LibZY/                               ← Git 仓库根（见第 12 节）
     └── src/
         ├── main.ts / App.vue
         ├── api/           # 按后端模块拆：request.ts（axios 封装）+ 各模块接口函数
-        ├── components/    # 通用组件：FileUpload / FilePreviewDialog / PermissionActionList
+        ├── components/    # 通用组件：FileUpload / FilePreviewDialog / PermissionActionList / FilterLayout
         ├── composables/   # 组合式复用逻辑（useSession）
         ├── constants/     # 状态字典与选项（与后端 common/constant 对齐）
         ├── directives/    # v-permission
@@ -354,6 +355,8 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 - 取数一律**复用其它模块的表与口径**，不另立一套统计：今日操作流水 = 当天操作日志条数、
   文档总数与各类型文件数量按**文档可见性**裁剪、当日上传文档与趋势的「上传数」都以"新增版本"为准、
   访问量取文档访问日志、当日审批数量取审批日志的通过/驳回动作。数字要与"点进去的页面对得上"。
+- 首页另外返回文档状态分布、当前用户的待办审批、最近更新文档与最近文档动态，用于登录后的工作入口；
+  这些列表同样复用文档可见性与审批任务口径，不另建统计表。
 - **环比**是 `(本期-上期)/上期` 的百分比；上期为 0 而本期有值记 **+100%**，两期都为 0 记 0%。
 - `/api/dashboard` **只要求登录、不要求权限标识**（首页是登录后的落地页）；页面上不加刷新按钮，
   重新进入首页即重新取数。细节见 `docs/接口说明.md` 第 12 节。
@@ -412,6 +415,7 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 - 一次业务写入跨表时必须在 service 上开事务；失败整体回滚，并保留失败日志。
 - 命名：数据库 `snake_case`，Java `camelCase`，前端组件 `PascalCase`；时间字段统一 `LocalDateTime`，接口传输 ISO8601 字符串。
 - 前端：路由与左侧菜单由后端返回的菜单树动态生成；统一「左侧菜单 + 顶部多标签 + 中间工作区」布局，多标签用 `keep-alive` 缓存并按权限过滤；axios 拦截 401 跳登录页（登录后回跳原目标页）、403 提示无权限。
+- 带筛选的列表页统一使用 `FilterLayout`：卡片标题 + 右侧操作按钮，主筛选单行，更多条件在下方展开；不要在各页面重新手写 inline 筛选布局。
 - 不引入范围外的重量级依赖（工作流引擎、消息队列、微服务框架等）。本项目是单体应用。
 
 ---
@@ -436,6 +440,8 @@ mysql8 -h127.0.0.1 -P3307 -uroot -p -e "CREATE DATABASE IF NOT EXISTS doc_center
 mysql8 -h127.0.0.1 -P3307 -uroot -p --default-character-set=utf8mb4 doc_center < "企业图文档管理系统/doc_center.sql"
 # 本地初始化数据（账号 admin / zhangsan，初始密码 123456；可重复执行，不覆盖已改过的密码）
 mysql8 -h127.0.0.1 -P3307 -uroot -p --default-character-set=utf8mb4 doc_center < "scripts/init-local-data.sql"
+# 演示数据（可选；日期按执行当天生成，文件真实写入 MinIO；可重复执行）
+python scripts/seed-demo-data.py
 
 # ---- Redis（本机已有服务，6380，带密码）----
 redis-cli -h 127.0.0.1 -p 6380 -a <密码> ping
@@ -467,6 +473,8 @@ cd 企业图文档管理系统/_生成脚本 && python build.py
 
 - **改完必须自证**：后端给出可复现的自测（单测或 curl 请求与响应）；前端 `npm run build` 通过，并在浏览器里把该功能真点一遍。**全部在本地环境进行**——线上系统只读，不得用来跑测试（R3）。
 - **端到端链路**至少跑通一次（本地库）：登录 → 建分类与扩展字段 → 新增文档 → 上传初始版本 → 提交审批 → 审批通过 → 发布 → 预览 / 下载 → 权限校验（无权限用户被拦住）→ 各日志留痕。
+- 需要一套可演示的数据时执行 `python scripts/seed-demo-data.py`：脚本生成日期贴近当天的文档、版本、真实文件、
+  审批与日志，可重复执行，只清理自己写入的 ID 段与 MinIO 的 `demo/` 前缀。
 - 涉及数据库写入的功能，用 mysql 客户端核对落库结果：字段值、状态码、日志是否成对写入。
 - **本地环境的接口测试只断言自己造的数据**（`TWD_` / `TWD-` 前缀、固定主键）：本地库里常有手工调试与
   演示留下的数据，**不要断言全表条数或"按类型查出来的条数"**——`RuleApiTest` 就是踩了这条

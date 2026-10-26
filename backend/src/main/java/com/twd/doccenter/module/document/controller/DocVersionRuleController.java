@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * 版本规则接口（需求 M06-001、M06-002）。
  *
- * <p>权限标识与线上「版本规则」页的按钮同名同义：查看 {@code doc:versionRule:view}、
+ * <p>权限标识与「版本规则」页的按钮同名同义：查看 {@code doc:versionRule:view}、
  * 新增 {@code doc:versionRule:add}、编辑 {@code doc:versionRule:edit}、
  * 启停 {@code doc:versionRule:updateStatus}、删除 {@code doc:versionRule:delete}。
  *

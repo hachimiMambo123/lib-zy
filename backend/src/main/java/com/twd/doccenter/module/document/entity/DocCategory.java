@@ -31,7 +31,7 @@ public class DocCategory {
     /** 分类编码，全局唯一 */
     private String categoryCode;
 
-    /** 默认版本号规则ID，空表示不绑定（回落到系统默认规则） */
+    /** 默认版本号规则ID，空表示不绑定（回落到默认规则） */
     private Long versionRuleId;
 
     /** 分类描述 */

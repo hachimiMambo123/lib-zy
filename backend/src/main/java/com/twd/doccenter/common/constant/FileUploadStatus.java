@@ -1,7 +1,7 @@
 package com.twd.doccenter.common.constant;
 
 /**
- * 版本文件上传状态字典：{@code doc_version.file_upload_status}（AGENTS.md 第 6 节）。
+ * 版本文件上传状态字典：{@code doc_version.file_upload_status}。
  *
  * <p>这是"某个版本的文件传到了哪一步"的四态；文件对象本身的状态只有成功/失败两态，
  * 见 {@link FileObjectStatus}。模块九只产出 {@link #SUCCESS} 的文件对象，

@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * 标签管理接口（需求 M05-015 ~ M05-017）。
  *
- * <p>权限标识与线上「标签管理」页的按钮同名同义：查看 {@code doc:tag:view}、
+ * <p>权限标识与「标签管理」页的按钮同名同义：查看 {@code doc:tag:view}、
  * 新增 {@code doc:tag:add}、编辑 {@code doc:tag:edit}、删除 {@code doc:tag:delete}。
  */
 @RestController

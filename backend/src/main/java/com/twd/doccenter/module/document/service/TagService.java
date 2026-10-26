@@ -24,8 +24,8 @@ import java.util.Objects;
  * <p>标签名全局唯一；删除前确认没有文档还在用它——被占用的标签一旦删掉，
  * 文档上"按标签筛选"的口径就断了，宁可让管理员先解绑。
  *
- * <p>线上「新增标签」抽屉里还有「标签编码」一项，结构定义里 {@code doc_tag} 没有对应列，
- * 按"结构以 {@code doc_center.sql} 为准"不实现（口径见 {@code docs/页面清单.md}）。
+ * <p>「新增标签」抽屉里还有「标签编码」一项，结构定义里 {@code doc_tag} 没有对应列，
+ * 按"结构以 {@code doc_center.sql} 为准"不实现。
  */
 @Slf4j
 @Service

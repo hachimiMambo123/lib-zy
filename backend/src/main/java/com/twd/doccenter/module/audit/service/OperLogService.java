@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 操作日志写入（关键写操作留痕，见 AGENTS.md 第 7 节）。
+ * 操作日志写入（关键写操作留痕，见 ）。
  *
  * <p>调用方显式传入模块名、业务类型与业务 ID，不接受整个请求体：
  * 请求体可能含密码等敏感内容，落库既不安全也没必要（表中 request_param 列保持为空）。

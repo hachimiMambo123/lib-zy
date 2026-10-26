@@ -21,7 +21,7 @@ import java.util.Map;
 /**
  * 文档版本接口（需求 M05-009、M05-010）。
  *
- * <p>权限标识取线上文档台账里的按钮：上传初版 {@code doc:document:uploadInitial}、
+ * <p>权限标识取文档台账里的按钮：上传初版 {@code doc:document:uploadInitial}、
  * 上传新版本 {@code doc:document:uploadVersion}（两者共用一个上传接口，任一命中即放行）、
  * 发布 {@code doc:document:publish}、版本回滚 {@code doc:document:rollback}。
  *
