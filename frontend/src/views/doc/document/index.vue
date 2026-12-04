@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onActivated, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -10,6 +10,7 @@ import {
   enableDocument,
   getCategoryTree,
   getDocument,
+  getOwnerOptions,
   listCategoryFields,
   listTags,
   listVersionRuleOptions,
@@ -18,7 +19,7 @@ import {
   voidDocument,
 } from '@/api/document'
 import FilterLayout from '@/components/FilterLayout.vue'
-import { getDeptTree, pageUsers } from '@/api/system'
+import { getDeptTree } from '@/api/system'
 import {
   ACCESS_POLICY_OPTIONS,
   CONFIDENTIALITY_OPTIONS,
@@ -82,9 +83,13 @@ const ownerOptions = ref<Array<{ id: number; realName: string; username: string 
 const deptOptions = ref<Array<{ id: number; label: string }>>([])
 
 onMounted(async () => {
-  await Promise.all([loadTree(), loadDeptOptions()])
+  await loadDeptOptions()
   await loadDocuments()
   await openEditFromQuery()
+})
+
+onActivated(() => {
+  void loadTree()
 })
 
 /**
@@ -106,8 +111,8 @@ async function openEditFromQuery(): Promise<void> {
 }
 
 /**
- * 左侧「分类目录」面板：没有 `doc:category:view` 的账号取不到分类树，面板留空即可——
- * 这是页面自动拉取的辅助数据，不该在用户没做任何操作时弹权限提示。
+ * 左侧「分类目录」面板每次页面激活时刷新，避免 keep-alive 保留权限恢复前的空树。
+ * 没有查看权限时仍静默留空，不在用户未操作时弹权限提示。
  */
 async function loadTree(): Promise<void> {
   try {
@@ -234,11 +239,13 @@ function handleReset(): void {
 
 async function searchOwners(keyword: string): Promise<void> {
   try {
-    const result = await pageUsers({ pageNum: 1, pageSize: 50, realName: keyword || undefined })
-    ownerOptions.value = result.records.map((user) => ({
-      id: user.id,
-      realName: user.realName,
-      username: user.username,
+    // 文档模块自己的负责人候选接口（不依赖 system:user:view，普通用户也能搜到人），
+    // 返回主体结构 { id, name, code }：name 是姓名、code 是登录账号
+    const subjects = await getOwnerOptions(keyword)
+    ownerOptions.value = subjects.map((item) => ({
+      id: item.id,
+      realName: item.name,
+      username: item.code ?? '',
     }))
   } catch {
     ownerOptions.value = []

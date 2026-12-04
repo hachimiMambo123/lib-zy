@@ -211,6 +211,18 @@ export function pageDocuments(query: DocumentQuery): Promise<PageResult<Document
   return post<PageResult<DocumentRow>>('/doc/documents/query', query)
 }
 
+/**
+ * 台账「负责人」下拉候选项（筛选区与新增/编辑抽屉共用）。
+ *
+ * 文档模块自己的接口，不依赖 `system:user:view`——普通用户只有台账权限时，
+ * 复用用户管理的分页接口会被 403，下拉变空（待办清单第 75 条）。
+ */
+export function getOwnerOptions(keyword?: string): Promise<PermissionSubject[]> {
+  return get<PermissionSubject[]>('/doc/documents/owner-options', {
+    keyword: keyword && keyword.trim() ? keyword.trim() : undefined,
+  })
+}
+
 /** 文档详情（摘要 + 概览） */
 export function getDocument(id: number): Promise<DocumentDetail> {
   return get<DocumentDetail>(`/doc/documents/${id}`)

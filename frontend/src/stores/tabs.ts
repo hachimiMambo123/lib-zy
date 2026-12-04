@@ -13,6 +13,7 @@ export interface TabItem {
 
 /** 标签历史在浏览器本地的存储键（：同样把标签历史放 localStorage） */
 const STORAGE_KEY = 'docCenter.tabs'
+const HOME_TAB: TabItem = { path: '/home', title: '主页', name: 'Dashboard', icon: 'HomeFilled' }
 
 /**
  * 顶部多标签状态：路由变化时登记标签，关闭时移除。
@@ -31,14 +32,23 @@ export const useTabsStore = defineStore('tabs', () => {
   )
 
   function addTab(tab: TabItem): void {
-    if (!tabs.value.some((item) => item.path === tab.path)) {
-      tabs.value.push(tab)
+    if (tab.path === HOME_TAB.path) {
+      tabs.value = [HOME_TAB, ...tabs.value.filter((item) => item.path !== HOME_TAB.path)]
+    } else {
+      if (!tabs.value.some((item) => item.path === tab.path)) {
+        tabs.value.push(tab)
+      }
+      ensureHomeFirst()
     }
     activePath.value = tab.path
   }
 
   function removeTab(path: string): void {
+    if (path === HOME_TAB.path) {
+      return
+    }
     tabs.value = tabs.value.filter((item) => item.path !== path)
+    ensureHomeFirst()
   }
 
   /**
@@ -65,13 +75,17 @@ export const useTabsStore = defineStore('tabs', () => {
   function restore(keep: (path: string) => boolean): void {
     const saved = readPersisted().filter((tab) => keep(tab.path))
     const extra = tabs.value.filter((tab) => !saved.some((item) => item.path === tab.path))
-    tabs.value = [...saved, ...extra]
+    tabs.value = [HOME_TAB, ...[...saved, ...extra].filter((tab) => tab.path !== HOME_TAB.path)]
   }
 
   function reset(): void {
-    tabs.value = []
+    tabs.value = [HOME_TAB]
     activePath.value = ''
     clearPersisted()
+  }
+
+  function ensureHomeFirst(): void {
+    tabs.value = [HOME_TAB, ...tabs.value.filter((tab) => tab.path !== HOME_TAB.path)]
   }
 
   /** 读本地历史：存的东西坏了或格式不对就当没有，不影响进入系统 */

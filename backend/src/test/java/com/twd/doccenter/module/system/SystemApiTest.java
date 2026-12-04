@@ -324,6 +324,20 @@ class SystemApiTest {
         JsonNode selfParent = exchange(HttpMethod.PUT, "/api/system/depts/" + ROOT_DEPT_ID,
                 Map.of("deptName", "测试总公司", "parentId", CHILD_DEPT_ID), HttpStatus.BAD_REQUEST);
         assertThat(selfParent.path("message").asText()).contains("下级部门");
+
+        Map<String, Object> leaderUpdate = Map.of("deptName", "测试子部门", "parentId", ROOT_DEPT_ID,
+                "leaderUserId", TARGET_ID, "status", 1);
+        exchange(HttpMethod.PUT, "/api/system/depts/" + CHILD_DEPT_ID, leaderUpdate, HttpStatus.OK);
+        Integer roleCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = ? AND r.role_code = 'DEPT_ADMIN'", Integer.class, TARGET_ID);
+        assertThat(roleCount).isEqualTo(1);
+
+        exchange(HttpMethod.PUT, "/api/system/depts/" + CHILD_DEPT_ID, leaderUpdate, HttpStatus.OK);
+        Integer duplicateRoleCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = ? AND r.role_code = 'DEPT_ADMIN'", Integer.class, TARGET_ID);
+        assertThat(duplicateRoleCount).isEqualTo(1);
     }
 
     @Test

@@ -9,7 +9,9 @@
       可见性与访问日志同一套口径。
     -->
     <select id="selectChangeLogPage" resultType="com.twd.doccenter.module.audit.vo.DocChangeLogVo">
-        SELECT c.id, c.document_id AS document_id, d.doc_no AS doc_no, d.doc_name AS doc_name,
+        SELECT c.id, c.document_id AS document_id,
+               COALESCE(d.doc_no, JSON_UNQUOTE(JSON_EXTRACT(c.before_json, '$.docNo'))) AS doc_no,
+               COALESCE(d.doc_name, JSON_UNQUOTE(JSON_EXTRACT(c.before_json, '$.docName'))) AS doc_name,
                c.version_id AS version_id, v.version_no AS version_no,
                c.change_type AS change_type, c.change_summary AS change_summary,
                c.before_json AS before_json, c.after_json AS after_json,
@@ -20,7 +22,8 @@
         LEFT JOIN doc_version v ON v.id = c.version_id
         <where>
             <if test="query.docNo != null and query.docNo != ''">
-                AND d.doc_no LIKE CONCAT('%', #{query.docNo}, '%')
+                AND COALESCE(d.doc_no, JSON_UNQUOTE(JSON_EXTRACT(c.before_json, '$.docNo')))
+                    LIKE CONCAT('%', #{query.docNo}, '%')
             </if>
             <if test="query.versionNo != null and query.versionNo != ''">
                 AND v.version_no LIKE CONCAT('%', #{query.versionNo}, '%')

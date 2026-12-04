@@ -33,9 +33,9 @@ public class TagController {
 
     private final TagService tagService;
 
-    /** 标签列表（带使用它的文档数量） */
+    /** 标签列表（带使用它的文档数量）；文档新增者可在文档表单中选择标签。 */
     @GetMapping
-    @RequiresPermission("doc:tag:view")
+    @RequiresPermission({"doc:tag:view", "doc:document:add"})
     public ApiResponse<List<TagVo>> list() {
         return ApiResponse.success(tagService.list());
     }

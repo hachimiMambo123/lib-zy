@@ -146,7 +146,7 @@ public class ApprovalService {
         if (!Objects.equals(version.getStatus(), DocVersionStatus.DRAFT)
                 && !Objects.equals(version.getStatus(), DocVersionStatus.REJECTED)) {
             fail(BIZ_SUBMIT, versionId, user,
-                    "只有草稿或已驳回的版本才能提交审核，当前状态：" + versionStatusText(version.getStatus()),
+                    "只有草稿或已驳回的版本才能提交审核，当前状态：" + DocVersionStatus.label(version.getStatus()),
                     httpRequest);
         }
         if (!Objects.equals(version.getFileUploadStatus(), FileUploadStatus.SUCCESS) || version.getFileId() == null) {
@@ -286,7 +286,7 @@ public class ApprovalService {
         }
         if (!Objects.equals(task.getTaskStatus(), ApprovalTaskStatus.PENDING)) {
             fail(bizType, taskId, user,
-                    "该任务已处理（" + taskStatusText(task.getTaskStatus()) + "），请刷新后查看最新结果", httpRequest);
+                    "该任务已处理（" + ApprovalTaskStatus.label(task.getTaskStatus()) + "），请刷新后查看最新结果", httpRequest);
         }
 
         WorkflowBusinessRecord record = businessRecordMapper.selectById(task.getBusinessRecordId());
@@ -296,7 +296,12 @@ public class ApprovalService {
         }
         if (!Objects.equals(record.getStatus(), BusinessRecordStatus.IN_PROGRESS)
                 || !Objects.equals(instance.getStatus(), ApprovalInstanceStatus.IN_PROGRESS)) {
-            fail(bizType, taskId, user, "该审批已结束，请刷新后查看最新结果", httpRequest);
+            // V2.0：失败提示带上业务单与实例的实际状态，"已结束"有多种结束法（通过/驳回/关闭），
+            // 只说"已结束"时排查要翻日志才能知道是哪一种
+            fail(bizType, taskId, user, "该审批已结束（单据状态：" + BusinessRecordStatus.label(record.getStatus())
+                            + "，实例状态：" + ApprovalInstanceStatus.label(instance.getStatus())
+                            + "），请刷新后查看最新结果",
+                    httpRequest);
         }
 
         DocVersion version = versionMapper.selectById(record.getBusinessId());
@@ -578,36 +583,6 @@ public class ApprovalService {
 
     private String displayName(LoginUser user) {
         return user.getRealName() == null ? user.getUsername() : user.getRealName();
-    }
-
-    private String versionStatusText(Integer status) {
-        if (status == null) {
-            return "未知";
-        }
-        return switch (status) {
-            case DocVersionStatus.DRAFT -> "草稿";
-            case DocVersionStatus.PENDING_APPROVAL -> "待审核";
-            case DocVersionStatus.PUBLISHED -> "已发布";
-            case DocVersionStatus.REJECTED -> "已驳回";
-            case DocVersionStatus.VOIDED -> "已作废";
-            default -> "未知";
-        };
-    }
-
-    private String taskStatusText(Integer status) {
-        if (status == null) {
-            return "未知";
-        }
-        return switch (status) {
-            case ApprovalTaskStatus.PENDING -> "待处理";
-            case ApprovalTaskStatus.APPROVED -> "已通过";
-            case ApprovalTaskStatus.REJECTED -> "已驳回";
-            case ApprovalTaskStatus.TRANSFERRED -> "已转交";
-            case ApprovalTaskStatus.RECALLED -> "已撤回";
-            case ApprovalTaskStatus.CANCELED -> "已取消";
-            case ApprovalTaskStatus.SKIPPED -> "已跳过";
-            default -> "其它状态";
-        };
     }
 
     private void fail(String bizType, Long bizId, LoginUser operator, String message,

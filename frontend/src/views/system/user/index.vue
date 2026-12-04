@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type UploadFile } from 'element-plus'
 
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/api/system'
 import FilterLayout from '@/components/FilterLayout.vue'
 import { STATUS_OPTIONS, statusLabel } from '@/constants/system'
+import { useUserStore } from '@/stores/user'
 import type { DeptNode, RoleOption, UserImportResult, UserRow } from '@/types/system'
 
 /**
@@ -37,6 +38,8 @@ import type { DeptNode, RoleOption, UserImportResult, UserRow } from '@/types/sy
 defineOptions({ name: 'SystemUserIndex' })
 
 const loading = ref(false)
+const userStore = useUserStore()
+const canManageUsers = computed(() => userStore.userInfo?.admin === true)
 const tableData = ref<UserRow[]>([])
 const total = ref(0)
 const query = reactive({
@@ -47,19 +50,25 @@ const query = reactive({
   deptId: null as number | null,
   status: null as number | null,
 })
-const filterExpanded = ref(false)
-const moreActive = computed(() => (query.deptId ? 1 : 0))
-
 const deptOptions = ref<Array<{ id: number; deptName: string }>>([])
+const deptTree = ref<DeptNode[]>([])
+const deptTreeRef = ref()
+const selectedDeptId = ref<number | null>(null)
+const userTableRef = ref()
+const deptKeyword = ref('')
 const roleOptions = ref<RoleOption[]>([])
 
 /* ------------------------------- 列表 ------------------------------- */
 
 onMounted(async () => {
-  await Promise.all([loadUsers(), loadDeptOptions(), loadRoleOptions()])
+  const tasks = [loadUsers(), loadDeptOptions()]
+  if (canManageUsers.value) {
+    tasks.push(loadRoleOptions())
+  }
+  await Promise.all(tasks)
 })
 
-async function loadUsers(): Promise<void> {
+async function loadUsers(resetTableScroll = false): Promise<void> {
   loading.value = true
   try {
     const result = await pageUsers({
@@ -72,6 +81,10 @@ async function loadUsers(): Promise<void> {
     })
     tableData.value = result.records
     total.value = result.total
+    if (resetTableScroll) {
+      await nextTick()
+      userTableRef.value?.setScrollLeft(0)
+    }
   } catch {
     // 提示由 axios 拦截器统一处理
   } finally {
@@ -81,22 +94,21 @@ async function loadUsers(): Promise<void> {
 
 function handleSearch(): void {
   query.pageNum = 1
-  loadUsers()
+  loadUsers(true)
 }
 
 function handleReset(): void {
   query.username = ''
   query.realName = ''
-  query.deptId = null
   query.status = null
-  filterExpanded.value = false
   handleSearch()
 }
 
-/** 部门下拉用扁平列表（保持一致）：只显示部门名称 */
+/** 部门树同时供左侧导航与用户新增/编辑表单复用 */
 async function loadDeptOptions(): Promise<void> {
   try {
     const tree = await getDeptTree()
+    deptTree.value = tree
     const flat: Array<{ id: number; deptName: string }> = []
     const walk = (nodes: DeptNode[]): void => {
       for (const node of nodes) {
@@ -111,6 +123,24 @@ async function loadDeptOptions(): Promise<void> {
   } catch {
     // 提示由 axios 拦截器统一处理
   }
+}
+
+function filterDeptNode(keyword: string, data: DeptNode): boolean {
+  return !keyword || data.deptName.toLowerCase().includes(keyword.toLowerCase())
+}
+
+function handleDeptSelect(dept: DeptNode | null): void {
+  selectedDeptId.value = dept?.id ?? null
+  // 顶级公司节点代表全公司范围，与「全部用户」保持一致。
+  query.deptId = dept && dept.parentId !== 0 ? dept.id : null
+  if (!dept) {
+    deptTreeRef.value?.setCurrentKey(null)
+  }
+  handleSearch()
+}
+
+function handleDeptSearch(): void {
+  deptTreeRef.value?.filter(deptKeyword.value)
 }
 
 /** 角色下拉只给启用角色，与后端「停用角色不能分配」的校验一致 */
@@ -360,19 +390,55 @@ function canDelete(row: UserRow): boolean {
 </script>
 
 <template>
-  <div class="page">
-    <el-card shadow="never">
+  <div class="user-page">
+    <el-card class="user-page__tree" shadow="never">
+      <template #header>
+        <div class="tree-header">
+          <span>部门树</span>
+          <el-button link aria-label="刷新部门树" @click="loadDeptOptions">刷新</el-button>
+        </div>
+      </template>
+      <el-input
+        v-model="deptKeyword"
+        clearable
+        placeholder="搜索部门"
+        class="dept-search"
+        @input="handleDeptSearch"
+        @clear="handleDeptSearch"
+      />
+      <button
+        type="button"
+        class="all-users"
+        :class="{ 'is-active': selectedDeptId === null }"
+        @click="handleDeptSelect(null)"
+      >全部用户</button>
+      <el-tree
+        ref="deptTreeRef"
+        :data="deptTree"
+        node-key="id"
+        default-expand-all
+        highlight-current
+        :expand-on-click-node="false"
+        :filter-node-method="filterDeptNode"
+        @node-click="handleDeptSelect"
+      >
+        <template #default="{ data }">
+          <span :class="{ 'node-disabled': data.status === 0 }">{{ data.deptName }}</span>
+        </template>
+      </el-tree>
+    </el-card>
+
+    <el-card class="user-page__list" shadow="never">
       <FilterLayout
-        v-model:expanded="filterExpanded"
+        :expanded="false"
         title="用户列表"
-        has-more
-        :more-active="moreActive"
         @search="handleSearch"
         @reset="handleReset"
       >
         <template #toolbar>
-          <el-button v-permission="'system:user:add'" type="primary" @click="openCreate">新增用户</el-button>
+          <el-button v-if="canManageUsers" v-permission="'system:user:add'" type="primary" @click="openCreate">新增用户</el-button>
           <el-upload
+            v-if="canManageUsers"
             v-permission="'system:user:add'"
             :auto-upload="false"
             :show-file-list="false"
@@ -397,16 +463,16 @@ function canDelete(row: UserRow): boolean {
           </el-form-item>
         </template>
 
-        <template #more>
-          <el-form-item label="部门">
-            <el-select v-model="query.deptId" placeholder="部门" clearable>
-              <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.deptName" :value="dept.id" />
-            </el-select>
-          </el-form-item>
-        </template>
       </FilterLayout>
 
-      <el-table scrollbar-always-on v-loading="loading" :data="tableData" border>
+      <el-table
+        ref="userTableRef"
+        scrollbar-always-on
+        table-layout="fixed"
+        v-loading="loading"
+        :data="tableData"
+        border
+      >
         <el-table-column prop="username" label="登录账号" min-width="110" />
         <el-table-column prop="realName" label="真实姓名" min-width="100" />
         <el-table-column prop="mobile" label="手机号" min-width="120" />
@@ -418,7 +484,7 @@ function canDelete(row: UserRow): boolean {
         </el-table-column>
         <el-table-column prop="lastLoginTime" label="最后登录" min-width="160" />
         <el-table-column prop="createdAt" label="创建时间" min-width="160" />
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column v-if="canManageUsers" label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-button v-permission="'system:user:assignRole'" link type="primary" @click="openRoleDialog(row)">
               角色
@@ -537,10 +603,94 @@ function canDelete(row: UserRow): boolean {
 </template>
 
 <style scoped>
-.page {
+.user-page {
   display: flex;
-  flex-direction: column;
   gap: 12px;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  height: max(480px, calc(100vh - 356px));
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.user-page__tree {
+  display: flex;
+  flex: 0 0 260px;
+  flex-direction: column;
+  width: 260px;
+  min-width: 260px;
+  max-height: calc(100vh - 174px);
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.user-page__list {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: calc(100% - 272px);
+  min-width: 0;
+  max-height: calc(100vh - 174px);
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.user-page__tree :deep(.el-card__body) {
+  min-height: 0;
+  overflow: auto;
+}
+
+.user-page__list :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.user-page__list :deep(.el-table) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.user-page__list :deep(.el-table__inner-wrapper),
+.user-page__tree :deep(.el-tree) {
+  width: 100%;
+}
+
+.tree-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dept-search {
+  margin-bottom: 8px;
+}
+
+.all-users {
+  display: block;
+  width: 100%;
+  padding: 7px 8px;
+  color: var(--el-color-primary);
+  text-align: center;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.all-users:hover,
+.all-users.is-active {
+  background: var(--el-color-primary-light-9);
+}
+
+.node-disabled {
+  color: var(--el-text-color-disabled);
 }
 
 .full-width {
@@ -568,5 +718,26 @@ function canDelete(row: UserRow): boolean {
   margin: 4px 0 12px;
   font-size: 13px;
   color: var(--el-color-warning);
+}
+
+@media (max-width: 1180px) {
+  .user-page {
+    display: block;
+    height: auto;
+  }
+
+  .user-page__tree {
+    width: 100%;
+    min-width: 0;
+    max-height: 320px;
+    margin-bottom: 12px;
+  }
+
+  .user-page__list {
+    width: 100%;
+    height: max(480px, calc(100vh - 356px));
+    max-height: none;
+    min-height: 480px;
+  }
 }
 </style>

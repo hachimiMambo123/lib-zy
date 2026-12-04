@@ -41,6 +41,28 @@ public final class BusinessRecordStatus {
     /** 异常 */
     public static final int ERROR = 7;
 
+    /**
+     * 状态码对应的业务文案，用于审批失败提示与审批留痕记录。
+     *
+     * @param status 业务记录状态码，允许为 null（按未知处理）
+     * @return 中文文案；无法识别的取值原样返回数字字符串，便于排查脏数据
+     */
+    public static String label(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case PENDING_START -> "待发起";
+            case IN_PROGRESS -> "审核中";
+            case APPROVED -> "已通过";
+            case REJECTED -> "已驳回";
+            case RECALLED -> "已撤回";
+            case CLOSED -> "已关闭";
+            case ERROR -> "异常";
+            default -> String.valueOf(status);
+        };
+    }
+
     private BusinessRecordStatus() {
     }
 }

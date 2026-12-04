@@ -28,6 +28,26 @@ public final class DocStatus {
     /** 已归档 */
     public static final int ARCHIVED = 5;
 
+    /**
+     * 状态码对应的业务文案，用于台账筛选、详情摘要与变更日志的展示。
+     *
+     * @param status 文档状态码，允许为 null（按未知处理）
+     * @return 中文文案；无法识别的取值统一返回「未知」
+     */
+    public static String label(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case DRAFT -> "草稿";
+            case PENDING_APPROVAL -> "待审核";
+            case PUBLISHED -> "已发布";
+            case VOIDED -> "已作废";
+            case ARCHIVED -> "已归档";
+            default -> "未知";
+        };
+    }
+
     private DocStatus() {
     }
 }

@@ -37,6 +37,7 @@ import com.twd.doccenter.module.document.vo.DocumentAccessVo;
 import com.twd.doccenter.module.document.vo.DocumentDetailVo;
 import com.twd.doccenter.module.document.vo.DocumentExtValueVo;
 import com.twd.doccenter.module.document.vo.DocumentVo;
+import com.twd.doccenter.module.document.vo.PermissionSubjectVo;
 import com.twd.doccenter.module.document.vo.TagVo;
 import com.twd.doccenter.module.system.entity.SysDept;
 import com.twd.doccenter.module.system.entity.SysUser;
@@ -104,10 +105,30 @@ public class DocumentService {
     /** 台账分页查询（筛选 + 可见性） */
     public PageResult<DocumentVo> page(DocumentQuery query, LoginUser user) {
         DocumentAccessFilter access = documentAccessService.buildFilter(user);
+        // 部门筛选按"所选部门 + 全部下级"匹配：选「总公司」即查看全部，选中间层级也不会漏掉其下级的文档。
+        // 每次查询都由服务端重新展开，覆盖前端可能传入的 deptIds。
+        query.setDeptIds(
+                query.getDeptId() == null
+                        ? List.of()
+                        : new ArrayList<>(documentAccessService.deptSubtree(query.getDeptId())));
         Page<DocumentVo> page = new Page<>(query.getPageNum(), query.getPageSize());
         IPage<DocumentVo> result = documentMapper.selectDocumentPage(page, query, access);
         attachExtSummaries(result.getRecords());
         return PageResult.of(result);
+    }
+
+    /**
+     * 台账「负责人」下拉的候选项（按账号 / 姓名模糊搜索，最多 50 条）。
+     *
+     * <p>由文档模块自己提供而不是复用系统管理的 {@code GET /api/system/users}：
+     * 后者要求 {@code system:user:view}，只有台账权限的账号（普通用户、审批人员等）调它会被 403，
+     * 负责人筛选与新增/编辑抽屉里的负责人下拉就成了空的。与「添加权限」弹窗的主体候选项
+     * （{@code permission-subjects}）同款问题、同款修法，底层查询也复用同一个
+     * {@code selectUserSubjects}。
+     */
+    public List<PermissionSubjectVo> ownerOptions(String keyword) {
+        String trimmed = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        return permissionRuleMapper.selectUserSubjects(trimmed);
     }
 
     /**
@@ -223,7 +244,7 @@ public class DocumentService {
         requireAction(document, user, DocumentAccessVo::getCanVoid, "没有作废该文档的权限");
         int status = document.getStatus();
         if (status != DocStatus.DRAFT && status != DocStatus.PENDING_APPROVAL && status != DocStatus.PUBLISHED) {
-            fail(BIZ_VOID, id, user, "当前状态（" + statusText(status) + "）不能作废", httpRequest);
+            fail(BIZ_VOID, id, user, "当前状态（" + DocStatus.label(status) + "）不能作废", httpRequest);
         }
         changeStatus(document, DocStatus.VOIDED, user);
         docChangeLogService.record(id, null, ChangeType.VOID,
@@ -242,7 +263,7 @@ public class DocumentService {
         requireAction(document, user, DocumentAccessVo::getCanVoid, "没有归档该文档的权限");
         if (!Objects.equals(document.getStatus(), DocStatus.PUBLISHED)) {
             fail(BIZ_ARCHIVE, id, user,
-                    "只有已发布的文档才能归档，当前状态：" + statusText(document.getStatus()), httpRequest);
+                    "只有已发布的文档才能归档，当前状态：" + DocStatus.label(document.getStatus()), httpRequest);
         }
         changeStatus(document, DocStatus.ARCHIVED, user);
         // 归档同理：进行中的审核一起关掉
@@ -262,7 +283,7 @@ public class DocumentService {
         int status = document.getStatus();
         if (status != DocStatus.VOIDED && status != DocStatus.ARCHIVED) {
             fail(BIZ_ENABLE, id, user,
-                    "只有已作废或已归档的文档才能重新启用，当前状态：" + statusText(status), httpRequest);
+                    "只有已作废或已归档的文档才能重新启用，当前状态：" + DocStatus.label(status), httpRequest);
         }
         changeStatus(document, DocStatus.PUBLISHED, user);
         docChangeLogService.record(id, null, ChangeType.UPDATE_META,
@@ -520,25 +541,6 @@ public class DocumentService {
             log.warn("文档快照序列化失败 docId={} 原因={}", document.getId(), ex.getMessage());
             return null;
         }
-    }
-
-    private String statusText(int status) {
-        if (status == DocStatus.DRAFT) {
-            return "草稿";
-        }
-        if (status == DocStatus.PENDING_APPROVAL) {
-            return "待审核";
-        }
-        if (status == DocStatus.PUBLISHED) {
-            return "已发布";
-        }
-        if (status == DocStatus.VOIDED) {
-            return "已作废";
-        }
-        if (status == DocStatus.ARCHIVED) {
-            return "已归档";
-        }
-        return "未知";
     }
 
     private void fail(String bizType, Long bizId, LoginUser operator, String message,

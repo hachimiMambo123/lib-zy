@@ -152,7 +152,8 @@ class DocumentApiTest {
 
     private void cleanUp() {
         jdbcTemplate.update("DELETE FROM doc_change_log WHERE document_id IN "
-                + "(SELECT id FROM doc_document WHERE doc_no LIKE 'TWD-DOC-%')");
+                + "(SELECT id FROM doc_document WHERE doc_no LIKE 'TWD-DOC-%') "
+                + "OR JSON_UNQUOTE(JSON_EXTRACT(before_json, '$.docNo')) LIKE 'TWD-DOC-%'");
         jdbcTemplate.update("DELETE FROM doc_access_log WHERE document_id IN "
                 + "(SELECT id FROM doc_document WHERE doc_no LIKE 'TWD-DOC-%')");
         jdbcTemplate.update("DELETE FROM doc_permission_rule WHERE target_type = 2 AND target_id IN "
@@ -279,6 +280,14 @@ class DocumentApiTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM doc_document WHERE id = ?",
                 Integer.class, docId)).isZero();
 
+        JsonNode deleteLogPage = get("/api/log/doc-change-logs?pageNum=1&pageSize=20&docNo=" + DOC_NO,
+                operatorToken, HttpStatus.OK).path("data");
+        JsonNode deleteLog = deleteLogPage.path("records").get(0);
+        assertThat(deleteLogPage.path("total").asLong()).isEqualTo(1);
+        assertThat(deleteLog.path("docNo").asText()).isEqualTo(DOC_NO);
+        assertThat(deleteLog.path("docName").asText()).isEqualTo("可删草稿");
+        assertThat(deleteLog.path("beforeJson").asText()).contains("可删草稿");
+
         // 已发布的文档不能删
         long publishedId = createDocument(OTHER_DEPT_DOC_NO, "已发布文档", DEPT_A_ID, CATEGORY_ID);
         jdbcTemplate.update("UPDATE doc_document SET status = 3 WHERE id = ?", publishedId);
@@ -389,6 +398,7 @@ class DocumentApiTest {
         long docId = createDocument(DOC_NO, "权限测试文档", DEPT_A_ID, CATEGORY_ID);
 
         get("/api/doc/documents/" + docId, viewerToken, HttpStatus.OK);
+        get("/api/doc/categories/" + CATEGORY_ID + "/fields", viewerToken, HttpStatus.OK);
         post("/api/doc/documents", baseDocumentRequest(OTHER_DEPT_DOC_NO, "越权新增", DEPT_A_ID, CATEGORY_ID),
                 viewerToken, HttpStatus.FORBIDDEN);
         exchange(HttpMethod.PUT, "/api/doc/documents/" + docId, baseDocumentRequest(DOC_NO, "越权改名",

@@ -34,9 +34,9 @@ public class CategoryFieldController {
 
     private final CategoryFieldService categoryFieldService;
 
-    /** 生效字段列表（本级 + 祖先继承，继承行只读） */
+    /** 生效字段列表（本级 + 祖先继承）；台账查看者可读取它来构造扩展字段筛选项。 */
     @GetMapping
-    @RequiresPermission("doc:category:view")
+    @RequiresPermission({"doc:category:view", "doc:document:view"})
     public ApiResponse<List<CategoryFieldVo>> list(@PathVariable Long categoryId) {
         return ApiResponse.success(categoryFieldService.effectiveFields(categoryId));
     }

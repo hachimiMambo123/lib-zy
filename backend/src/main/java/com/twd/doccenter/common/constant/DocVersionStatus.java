@@ -23,6 +23,26 @@ public final class DocVersionStatus {
     /** 已作废 */
     public static final int VOIDED = 5;
 
+    /**
+     * 状态码对应的业务文案，用于审批意见、操作日志等需要向用户展示状态名的场合。
+     *
+     * @param status 版本状态码，允许为 null（按未知处理）
+     * @return 中文文案；无法识别的取值统一返回「未知」，避免把裸数字暴露给用户
+     */
+    public static String label(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case DRAFT -> "草稿";
+            case PENDING_APPROVAL -> "待审核";
+            case PUBLISHED -> "已发布";
+            case REJECTED -> "已驳回";
+            case VOIDED -> "已作废";
+            default -> "未知";
+        };
+    }
+
     private DocVersionStatus() {
     }
 }

@@ -14,6 +14,7 @@ import com.twd.doccenter.module.system.vo.UserDetailVo;
 import com.twd.doccenter.module.system.vo.UserImportResultVo;
 import com.twd.doccenter.module.system.vo.UserVo;
 import com.twd.doccenter.security.LoginUserContext;
+import com.twd.doccenter.security.LoginUser;
 import com.twd.doccenter.security.RequiresPermission;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -73,7 +74,7 @@ public class UserController {
     @PostMapping
     @RequiresPermission("system:user:add")
     public ApiResponse<Long> create(@Valid @RequestBody UserCreateRequest request, HttpServletRequest httpRequest) {
-        return ApiResponse.success(userService.create(request, LoginUserContext.require(), httpRequest));
+        return ApiResponse.success(userService.create(request, requireSuperAdmin(), httpRequest));
     }
 
     /** 编辑用户 */
@@ -81,7 +82,7 @@ public class UserController {
     @RequiresPermission("system:user:edit")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request,
                                     HttpServletRequest httpRequest) {
-        userService.update(id, request, LoginUserContext.require(), httpRequest);
+        userService.update(id, request, requireSuperAdmin(), httpRequest);
         return ApiResponse.success();
     }
 
@@ -90,7 +91,7 @@ public class UserController {
     @RequiresPermission("system:user:updateStatus")
     public ApiResponse<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody EnableStatusRequest request,
                                           HttpServletRequest httpRequest) {
-        userService.updateStatus(id, request.getStatus(), LoginUserContext.require(), httpRequest);
+        userService.updateStatus(id, request.getStatus(), requireSuperAdmin(), httpRequest);
         return ApiResponse.success();
     }
 
@@ -98,7 +99,7 @@ public class UserController {
     @PutMapping("/{id}/password/reset")
     @RequiresPermission("system:user:resetPassword")
     public ApiResponse<Void> resetPassword(@PathVariable Long id, HttpServletRequest httpRequest) {
-        userService.resetPassword(id, LoginUserContext.require(), httpRequest);
+        userService.resetPassword(id, requireSuperAdmin(), httpRequest);
         return ApiResponse.success();
     }
 
@@ -107,7 +108,7 @@ public class UserController {
     @RequiresPermission("system:user:assignRole")
     public ApiResponse<Void> assignRoles(@PathVariable Long id, @Valid @RequestBody AssignRoleRequest request,
                                          HttpServletRequest httpRequest) {
-        userService.assignRoles(id, request, LoginUserContext.require(), httpRequest);
+        userService.assignRoles(id, request, requireSuperAdmin(), httpRequest);
         return ApiResponse.success();
     }
 
@@ -115,7 +116,7 @@ public class UserController {
     @DeleteMapping("/{id}")
     @RequiresPermission("system:user:delete")
     public ApiResponse<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
-        userService.delete(id, LoginUserContext.require(), httpRequest);
+        userService.delete(id, requireSuperAdmin(), httpRequest);
         return ApiResponse.success();
     }
 
@@ -132,6 +133,15 @@ public class UserController {
         if (file == null) {
             throw new BizException("请选择要导入的表格文件");
         }
-        return ApiResponse.success(userImportService.importUsers(file, LoginUserContext.require(), httpRequest));
+        return ApiResponse.success(userImportService.importUsers(file, requireSuperAdmin(), httpRequest));
+    }
+
+    /** 用户管理写操作仅允许系统超级管理员，避免仅依赖前端隐藏按钮。 */
+    private LoginUser requireSuperAdmin() {
+        LoginUser user = LoginUserContext.require();
+        if (!user.isAdmin()) {
+            throw new BizException("仅超级管理员可执行用户管理操作");
+        }
+        return user;
     }
 }

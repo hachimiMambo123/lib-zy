@@ -31,8 +31,7 @@ import java.util.List;
  * 新增 {@code doc:versionRule:add}、编辑 {@code doc:versionRule:edit}、
  * 启停 {@code doc:versionRule:updateStatus}、删除 {@code doc:versionRule:delete}。
  *
- * <p>{@code /options} 是给分类编辑弹窗用的下拉项，因此额外放行 {@code doc:category:view}
- * （分类查看者要能看到有哪些规则可选）。
+ * <p>{@code /options} 是给分类与文档编辑弹窗用的下拉项，因此也放行分类查看和文档新增权限。
  */
 @RestController
 @RequestMapping("/api/doc/version-rules")
@@ -57,7 +56,7 @@ public class DocVersionRuleController {
 
     /** 启用中的规则下拉项（分类/文档绑定规则时使用） */
     @GetMapping("/options")
-    @RequiresPermission({"doc:versionRule:view", "doc:category:view"})
+    @RequiresPermission({"doc:versionRule:view", "doc:category:view", "doc:document:add"})
     public ApiResponse<List<VersionRuleOptionVo>> options() {
         return ApiResponse.success(versionRuleService.options());
     }

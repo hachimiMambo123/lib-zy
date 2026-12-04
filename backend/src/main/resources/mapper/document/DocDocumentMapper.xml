@@ -107,8 +107,12 @@
             <if test="query.ownerUserId != null">
                 AND d.owner_user_id = #{query.ownerUserId}
             </if>
-            <if test="query.deptId != null">
-                AND d.dept_id = #{query.deptId}
+            <!-- 部门筛选：所选部门 + 全部下级（服务端已展开为 deptIds）；deptIds 为空列表表示未按部门筛选 -->
+            <if test="query.deptIds != null and query.deptIds.size() > 0">
+                AND d.dept_id IN
+                <foreach collection="query.deptIds" item="deptId" open="(" separator="," close=")">
+                    #{deptId}
+                </foreach>
             </if>
             <if test="query.status != null">
                 AND d.status = #{query.status}

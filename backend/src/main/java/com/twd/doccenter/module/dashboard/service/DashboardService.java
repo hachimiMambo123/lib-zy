@@ -1,5 +1,6 @@
 package com.twd.doccenter.module.dashboard.service;
 
+import com.twd.doccenter.common.constant.DocStatus;
 import com.twd.doccenter.module.dashboard.mapper.DashboardMapper;
 import com.twd.doccenter.module.dashboard.vo.DashboardMetricVo;
 import com.twd.doccenter.module.dashboard.vo.DashboardStatusCountVo;
@@ -58,9 +59,8 @@ public class DashboardService {
     private static final List<String> OPERATION_TYPE_LABELS = List.of(
             "新增文档", "编辑修改", "删除操作", "审批处理", "下载导出", "其他操作");
 
-    /** 文档状态顺序与名称 */
+    /** 文档状态顺序：五种状态都返回，没有数据的状态补 0（名称统一取自 DocStatus 字典） */
     private static final int[] DOC_STATUS_ORDER = {1, 2, 3, 4, 5};
-    private static final String[] DOC_STATUS_LABELS = {"草稿", "待审核", "已发布", "已作废", "已归档"};
 
     private final DashboardMapper dashboardMapper;
     private final DocumentAccessService documentAccessService;
@@ -207,7 +207,7 @@ public class DashboardService {
             int status = DOC_STATUS_ORDER[index];
             DashboardStatusCountVo vo = new DashboardStatusCountVo();
             vo.setStatus(status);
-            vo.setLabel(DOC_STATUS_LABELS[index]);
+            vo.setLabel(DocStatus.label(status));
             vo.setCount(counts.getOrDefault(status, 0L));
             result.add(vo);
         }

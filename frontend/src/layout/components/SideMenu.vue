@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 
 import SideMenuItem from '@/layout/components/SideMenuItem.vue'
+import { HOME_PATH } from '@/router'
 import { usePermissionStore } from '@/stores/permission'
 
 const route = useRoute()
@@ -18,7 +19,6 @@ const activeMenu = computed(() => route.path)
 <template>
   <el-scrollbar class="side-menu">
     <el-menu
-      v-if="menuTree.length"
       :default-active="activeMenu"
       :collapse="collapsed"
       :collapse-transition="false"
@@ -26,9 +26,12 @@ const activeMenu = computed(() => route.path)
       popper-class="side-menu__popup"
       router
     >
+      <el-menu-item :index="HOME_PATH">
+        <el-icon><HomeFilled /></el-icon>
+        <template #title>主页</template>
+      </el-menu-item>
       <SideMenuItem v-for="menu in menuTree" :key="menu.id" :menu="menu" />
     </el-menu>
-    <p v-else class="side-menu__empty">暂无可见菜单</p>
   </el-scrollbar>
 </template>
 
@@ -115,12 +118,6 @@ const activeMenu = computed(() => route.path)
   margin-right: 0;
 }
 
-.side-menu__empty {
-  margin: 24px 0 0;
-  font-size: 12px;
-  color: var(--ink-400);
-  text-align: center;
-}
 </style>
 
 <style>

@@ -30,6 +30,31 @@ public final class ApprovalTaskStatus {
     /** 已跳过 */
     public static final int SKIPPED = 7;
 
+    /**
+     * 任务状态码对应的业务文案，供审批任务列表与审批留痕记录展示。
+     *
+     * <p>文案与前端 {@code constants/workflow.ts} 的 WORKFLOW_TASK_STATUS_OPTIONS 保持一致，
+     * 前后端共用同一套码值与名称，不允许各造一套。
+     *
+     * @param status 任务状态码，允许为 null（按未知处理）
+     * @return 中文文案；无法识别的取值统一返回「其它状态」
+     */
+    public static String label(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case PENDING -> "待处理";
+            case APPROVED -> "已通过";
+            case REJECTED -> "已驳回";
+            case TRANSFERRED -> "已转交";
+            case RECALLED -> "已撤回";
+            case CANCELED -> "已取消";
+            case SKIPPED -> "已跳过";
+            default -> "其它状态";
+        };
+    }
+
     private ApprovalTaskStatus() {
     }
 }

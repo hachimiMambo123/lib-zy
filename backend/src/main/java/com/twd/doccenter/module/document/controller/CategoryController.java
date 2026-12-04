@@ -36,9 +36,9 @@ public class CategoryController {
 
     private final CategoryService categoryService;
 
-    /** 分类树（含停用分类，管理页面要能看见并改回停用节点） */
+    /** 分类树：台账查看者可浏览分类，文档新增者可在表单中选择分类。 */
     @GetMapping("/tree")
-    @RequiresPermission("doc:category:view")
+    @RequiresPermission({"doc:category:view", "doc:document:view", "doc:document:add"})
     public ApiResponse<List<CategoryNodeVo>> tree() {
         return ApiResponse.success(categoryService.tree());
     }

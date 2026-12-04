@@ -106,6 +106,7 @@ function handleWheel(event: WheelEvent): void {
         </el-icon>
         <span class="tabs-bar__title">{{ tab.title }}</span>
         <span
+          v-if="tab.path !== HOME_PATH"
           class="tabs-bar__close"
           role="button"
           tabindex="0"

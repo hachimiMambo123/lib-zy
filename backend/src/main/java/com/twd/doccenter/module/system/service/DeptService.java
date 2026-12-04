@@ -4,12 +4,18 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.twd.doccenter.common.constant.EnableStatus;
 import com.twd.doccenter.common.constant.OperModule;
 import com.twd.doccenter.common.exception.BizException;
+import com.twd.doccenter.common.tx.AfterCommit;
 import com.twd.doccenter.module.audit.service.OperLogService;
 import com.twd.doccenter.module.system.dto.DeptSaveRequest;
 import com.twd.doccenter.module.system.entity.SysDept;
+import com.twd.doccenter.module.system.entity.SysRole;
 import com.twd.doccenter.module.system.entity.SysUser;
+import com.twd.doccenter.module.system.entity.SysUserRole;
 import com.twd.doccenter.module.system.mapper.SysDeptMapper;
+import com.twd.doccenter.module.system.mapper.SysRoleMapper;
 import com.twd.doccenter.module.system.mapper.SysUserMapper;
+import com.twd.doccenter.module.system.mapper.SysUserRoleMapper;
+import com.twd.doccenter.security.LoginSessionStore;
 import com.twd.doccenter.module.system.vo.DeptDetailVo;
 import com.twd.doccenter.module.system.vo.DeptTreeVo;
 import com.twd.doccenter.security.LoginUser;
@@ -46,6 +52,7 @@ public class DeptService {
 
     /** {@code sys_dept.parent_id} 的根节点取值 */
     private static final long ROOT_PARENT_ID = 0L;
+    private static final String DEPT_ADMIN_ROLE_CODE = "DEPT_ADMIN";
 
     private static final String BIZ_CREATE = "DEPT_INSERT";
     private static final String BIZ_UPDATE = "DEPT_UPDATE";
@@ -54,6 +61,9 @@ public class DeptService {
 
     private final SysDeptMapper sysDeptMapper;
     private final SysUserMapper sysUserMapper;
+    private final SysRoleMapper sysRoleMapper;
+    private final SysUserRoleMapper sysUserRoleMapper;
+    private final LoginSessionStore loginSessionStore;
     private final OperLogService operLogService;
 
     /** 部门树（含停用部门，按排序号与ID排列） */
@@ -124,6 +134,7 @@ public class DeptService {
         dept.setCreatedBy(operator.getUserId());
         dept.setUpdatedBy(operator.getUserId());
         sysDeptMapper.insert(dept);
+        assignDeptAdminRole(dept.getLeaderUserId());
 
         operLogService.recordSuccess(OperModule.SYSTEM, BIZ_CREATE, dept.getId(),
                 operator.getUserId(), operator.getRealName(), httpRequest);
@@ -155,6 +166,7 @@ public class DeptService {
         if (affectedRows != 1) {
             fail(BIZ_UPDATE, id, operator, "更新影响行数异常：" + affectedRows, httpRequest);
         }
+        assignDeptAdminRole(update.getLeaderUserId());
 
         operLogService.recordSuccess(OperModule.SYSTEM, BIZ_UPDATE, id,
                 operator.getUserId(), operator.getRealName(), httpRequest);
@@ -282,6 +294,31 @@ public class DeptService {
             throw new BizException("所选负责人不存在，请刷新后重试");
         }
         return leaderUserId;
+    }
+
+    /** 部门负责人必须具备部门管理员角色；保留用户已有的其它角色，重复保存保持幂等。 */
+    private void assignDeptAdminRole(Long leaderUserId) {
+        if (leaderUserId == null) {
+            return;
+        }
+        SysRole role = sysRoleMapper.selectOne(Wrappers.<SysRole>lambdaQuery()
+                .eq(SysRole::getRoleCode, DEPT_ADMIN_ROLE_CODE)
+                .eq(SysRole::getStatus, EnableStatus.ENABLED)
+                .last("LIMIT 1"));
+        if (role == null) {
+            throw new BizException("部门管理员角色不存在或已停用，请先启用该角色");
+        }
+        Long bindingCount = sysUserRoleMapper.selectCount(Wrappers.<SysUserRole>lambdaQuery()
+                .eq(SysUserRole::getUserId, leaderUserId)
+                .eq(SysUserRole::getRoleId, role.getId()));
+        if (bindingCount != null && bindingCount > 0) {
+            return;
+        }
+        SysUserRole binding = new SysUserRole();
+        binding.setUserId(leaderUserId);
+        binding.setRoleId(role.getId());
+        sysUserRoleMapper.insert(binding);
+        AfterCommit.run(() -> loginSessionStore.removeAllByUser(leaderUserId));
     }
 
     /** 负责人展示为「姓名 / 账号」，与部门信息区一致 */

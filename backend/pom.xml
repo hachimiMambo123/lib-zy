@@ -19,6 +19,9 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- JDK 23+ 的 javac 默认不执行 classpath 上的注解处理器，Lombok 会静默失效（getter 全部找不到符号）；
+             显式开启注解处理，保证命令行 mvn 编译与本机 JDK 25 可用（IDEA 走自带 Lombok 插件不受影响）。 -->
+        <maven.compiler.proc>full</maven.compiler.proc>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <mybatis-plus.version>3.5.17</mybatis-plus.version>

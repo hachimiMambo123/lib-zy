@@ -306,7 +306,13 @@ public class DocumentAccessService {
     }
 
     /** 本部门及下级：部门数量有限，取全表在内存里按 parent_id 展开，避免为一棵树写递归 SQL */
-    private Set<Long> deptSubtree(Long rootDeptId) {
+    /**
+     * 某个部门及其全部下级部门的 ID 集合（含自身）。
+     *
+     * <p>既用于"本部门及下级"数据范围，也用于台账按部门筛选：筛选项带层级（总公司 → 各部门），
+     * 文档都挂在叶子部门上，选上级部门要连带下级一起查，选「总公司」即等于查看全部。
+     */
+    public Set<Long> deptSubtree(Long rootDeptId) {
         Set<Long> result = new LinkedHashSet<>();
         if (rootDeptId == null) {
             return result;

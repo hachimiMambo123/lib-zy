@@ -31,8 +31,14 @@ public class DocumentQuery extends PageQuery {
     /** 负责人用户ID */
     private Long ownerUserId;
 
-    /** 归属部门ID */
+    /** 归属部门ID（前端传入的筛选项，单个部门） */
     private Long deptId;
+
+    /**
+     * 归属部门ID集合：由服务端根据 {@link #deptId} 展开成"该部门 + 全部下级"，不接受前端直接传入。
+     * 非空时按此集合过滤，优先于 {@link #deptId}。
+     */
+    private List<Long> deptIds;
 
     /** 文档状态：1草稿 2待审核 3已发布 4已作废 5已归档 */
     private Integer status;

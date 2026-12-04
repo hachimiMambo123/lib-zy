@@ -78,8 +78,10 @@ def connect_db():
     return pymysql.connect(
         host=ENV.get('MYSQL_HOST', '127.0.0.1'),
         port=int(ENV.get('MYSQL_PORT', '3307')),
-        user=ENV.get('MYSQL_ROOT_USER', 'root'),
-        password=ENV.get('MYSQL_ROOT_PASSWORD', ''),
+        # 优先用 MYSQL_ROOT_*（脚本要跨表写入与清理，teammate 用 root）；缺失时回退到
+        # MYSQL_USER / MYSQL_PASSWORD（本机 doc_app 已授予 doc_center.* 全权限，足够）。
+        user=ENV.get('MYSQL_ROOT_USER') or ENV.get('MYSQL_USER', 'root'),
+        password=ENV.get('MYSQL_ROOT_PASSWORD') or ENV.get('MYSQL_PASSWORD', ''),
         database=ENV.get('MYSQL_DATABASE', 'doc_center'),
         charset='utf8mb4',
         autocommit=False,
@@ -166,17 +168,57 @@ def dept_rows() -> list[dict]:
     return rows
 
 
-def user_rows(password_hash: str) -> list[dict]:
+def user_rows(password_hash: str) -> tuple[list[dict], list[dict]]:
+    # 第五位是角色 ID：默认普通用户(2)；少量账号分到其它需求角色（id 3~7，见 init-local-data.sql），
+    # 让系统管理员/文档管理员/部门管理员/审批人员/审计人员都有可登录的演示账号；
+    # 需要一个用户挂多个角色时第五位写元组（如 zhouyang 的普通用户+部门管理员）。
+    # zhouyang(8207) 原为手工建的部门管理员测试账号，2026-11-27 收编进本脚本占位 8207；
+    # 同日应要求扩充 31 个新用户（8208~8238，部门随机分布在 8 个部门），
+    # 连同初始化的 admin / zhangsan，系统共 40 个用户。
     users = [
-        ('liming', '李明', 8101, '结构工程师'),
-        ('wangfang', '王芳', 8101, '研发主管'),
-        ('zhaoqiang', '赵强', 8103, '质量工程师'),
-        ('chenjing', '陈静', 8105, '文控专员'),
-        ('liuyang', '刘洋', 8102, '工艺工程师'),
-        ('zhoumin', '周敏', 8104, '采购主管'),
+        ('liming', '李明', 8101, '结构工程师', 2),
+        ('wangfang', '王芳', 8101, '研发主管', 2),
+        ('zhaoqiang', '赵强', 8103, '质量工程师', 2),
+        ('chenjing', '陈静', 8105, '文控专员', 2),
+        ('liuyang', '刘洋', 8102, '工艺工程师', 2),
+        ('zhoumin', '周敏', 8104, '采购主管', 2),
+        ('zhouyang', '周洋', 2, '技术部管理员', (2, 5)),
+        # ---- 8208 起为 2026-11-27 扩充：部门随机 ----
+        ('sunqi', '孙琦', 8102, '机械工程师', 2),
+        ('qianhao', '钱浩', 8101, '软件工程师', 2),
+        ('wuyan', '吴燕', 8105, '行政专员', 2),
+        ('zhenglei', '郑磊', 8104, '物流专员', 2),
+        ('fengting', '冯婷', 8103, '检验员', 2),
+        ('heyu', '何宇', 2, '网络工程师', 2),
+        ('xujia', '徐佳', 3, '内审员', 7),
+        ('dengpeng', '邓鹏', 8101, '前端工程师', 2),
+        ('caiyun', '蔡芸', 8105, '文控主管', 4),
+        ('panrui', '潘锐', 8102, '电气工程师', 2),
+        ('tangmin', '唐敏', 8104, '采购专员', 2),
+        ('dujiang', '杜江', 8103, '质量主管', 5),
+        ('xiawei', '夏伟', 2, '技术审核员', 6),
+        ('yeshan', '叶珊', 8101, '测试工程师', 2),
+        ('lushuang', '卢霜', 8105, '前台文员', 2),
+        ('hanbo', '韩波', 8102, '车间主任', 2),
+        ('zhouting', '周婷', 8103, '检验工程师', 6),
+        ('yangkai', '杨凯', 8104, '仓库主管', 2),
+        ('qinrou', '秦柔', 3, '信息管理员', 3),
+        ('shenlang', '沈浪', 1, '技术顾问', 2),
+        ('lujun', '陆军', 8102, '设备工程师', 2),
+        ('gaofang', '高芳', 8105, '行政主管', 7),
+        ('linzhi', '林志', 8104, '供应链专员', 2),
+        ('huangcheng', '黄成', 8103, '质量工程师', 2),
+        ('liaoyun', '廖云', 8101, '后端工程师', 2),
+        ('hexin', '贺鑫', 2, '数据库工程师', 2),
+        ('guanwei', '管薇', 8105, '文控专员', 4),
+        ('songming', '宋铭', 8102, '生产主管', 5),
+        ('caili', '蔡丽', 3, '出纳', 2),
+        ('yuanyang', '袁阳', 8101, '算法工程师', 6),
+        ('dongxue', '董雪', 8103, '质量检验员', 2),
     ]
     rows = []
-    for index, (username, real_name, dept_id, job_title) in enumerate(users):
+    role_rows = []
+    for index, (username, real_name, dept_id, job_title, role_spec) in enumerate(users):
         rows.append({
             'id': USER_BASE + index,
             'username': username,
@@ -195,7 +237,10 @@ def user_rows(password_hash: str) -> list[dict]:
             'updated_by': 1,
             'updated_at': NOW - timedelta(days=5),
         })
-    return rows
+        role_ids = role_spec if isinstance(role_spec, tuple) else (role_spec,)
+        for role_id in role_ids:
+            role_rows.append({'user_id': USER_BASE + index, 'role_id': role_id})
+    return rows, role_rows
 
 
 def category_rows() -> list[dict]:
@@ -656,7 +701,7 @@ def seed() -> None:
     password_hash = '$2a$10$mbq9yygQXKvwJIaWawvTUe.MXuLo.KYXnPq7eEYcIGTKOqVCnzRMS'
 
     departments = dept_rows()
-    users = user_rows(password_hash)
+    users, user_roles = user_rows(password_hash)
     categories = category_rows()
     fields = field_rows()
     tags = tag_rows()
@@ -758,7 +803,7 @@ def seed() -> None:
     print('写入部门、用户、分类与标签 ...', flush=True)
     insert_many(conn, 'sys_dept', departments)
     insert_many(conn, 'sys_user', users)
-    insert_many(conn, 'sys_user_role', [{'user_id': row['id'], 'role_id': 2} for row in users])
+    insert_many(conn, 'sys_user_role', user_roles)
     insert_many(conn, 'doc_category', categories)
     insert_many(conn, 'doc_category_field', fields)
     insert_many(conn, 'doc_tag', tags)
@@ -835,7 +880,34 @@ def seed() -> None:
         (8605, 2, doc_ids['DWG-004'], 1, 2, 1, 1, 0, 0, 0, 0, 0),
         (8606, 2, doc_ids['QM-001'], 2, 8105, 1, 1, 0, 0, 0, 0, 0),
         (8607, 1, 8303, 2, 8103, 1, 1, 0, 0, 0, 0, 0),
+        # 赵强与质量部同事可查看质量部门内的继承分类文档；部门数据范围仍限制到本部门。
+        (8608, 1, 8304, 2, 8103, 1, 1, 0, 0, 0, 0, 0),
+        (8609, 1, 12, 2, 8103, 1, 1, 0, 0, 0, 0, 0),
+        (8610, 1, 23, 2, 8103, 1, 1, 0, 0, 0, 0, 0),
     ]
+    permission_keys = {(row[1], row[2], row[3], row[4]) for row in permissions}
+    next_permission_id = PERMISSION_BASE + len(permissions)
+    for doc in docs:
+        if doc['policy'] == 2:
+            target_type = 1
+            target_id = doc['cat']
+        elif doc['policy'] == 3:
+            target_type = 2
+            target_id = doc_ids[doc['no']]
+        else:
+            continue
+
+        # USER / DEPT_ADMIN see documents in their department; DOC_ADMIN / APPROVER
+        # see all documents in their data scope. These are read-only ACL grants.
+        subjects = [(2, doc['dept']), (1, 4), (1, 6)]
+        for subject_type, subject_id in subjects:
+            key = (target_type, target_id, subject_type, subject_id)
+            if key in permission_keys:
+                continue
+            permissions.append((next_permission_id, *key, 1, 1, 0, 0, 0, 0, 0))
+            permission_keys.add(key)
+            next_permission_id += 1
+
     permission_rows = []
     for item in permissions:
         permission_rows.append({

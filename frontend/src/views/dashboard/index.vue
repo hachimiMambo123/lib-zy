@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { CaretBottom, CaretTop, Document, Right } from '@element-plus/icons-vue'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { GraphicComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 
 import { getDashboard } from '@/api/dashboard'
@@ -17,7 +17,7 @@ import type { DashboardData, OperationTypeCount } from '@/types/dashboard'
  */
 defineOptions({ name: 'Dashboard' })
 
-echarts.use([BarChart, LineChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
+echarts.use([BarChart, LineChart, PieChart, GraphicComponent, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
 const router = useRouter()
 const userStore = useUserStore()

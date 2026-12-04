@@ -8,6 +8,7 @@ import com.twd.doccenter.module.document.service.DocumentService;
 import com.twd.doccenter.module.document.vo.DocumentAccessVo;
 import com.twd.doccenter.module.document.vo.DocumentDetailVo;
 import com.twd.doccenter.module.document.vo.DocumentVo;
+import com.twd.doccenter.module.document.vo.PermissionSubjectVo;
 import com.twd.doccenter.security.LoginUserContext;
 import com.twd.doccenter.security.RequiresPermission;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,8 +21,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -73,6 +76,19 @@ public class DocumentController {
     @RequiresPermission("doc:document:view")
     public ApiResponse<DocumentAccessVo> access(@PathVariable Long id) {
         return ApiResponse.success(documentService.access(id, LoginUserContext.require()));
+    }
+
+    /**
+     * 台账「负责人」下拉候选项（筛选区与新增/编辑抽屉共用）。
+     *
+     * <p>不复用 {@code GET /api/system/users}：那个接口要 {@code system:user:view}，
+     * 只有台账权限的账号会被 403，下拉变成空的（待办清单第 75 条）。
+     */
+    @GetMapping("/owner-options")
+    @RequiresPermission("doc:document:view")
+    public ApiResponse<List<PermissionSubjectVo>> ownerOptions(
+            @RequestParam(required = false) String keyword) {
+        return ApiResponse.success(documentService.ownerOptions(keyword));
     }
 
     /** 新增文档 */
