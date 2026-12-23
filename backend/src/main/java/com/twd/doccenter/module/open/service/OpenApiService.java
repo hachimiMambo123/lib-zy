@@ -233,7 +233,7 @@ public class OpenApiService {
         version.setFileSize(row.getFileSize());
         // 预览优先用版本上的预览件（有转换能力时才有），否则看原文件格式能不能被浏览器直接渲染
         boolean previewByPreviewFile = row.getPreviewObjectKey() != null;
-        boolean previewable = previewByPreviewFile || fileService.isPreviewable(row.getFileExt());
+        boolean previewable = previewByPreviewFile || fileService.isDirectlyPreviewable(row.getFileExt());
         version.setPreviewable(previewable);
         if (previewByPreviewFile) {
             version.setPreviewUrl(minioStorage.presignedGetUrl(row.getPreviewObjectKey(), row.getPreviewFileName(),

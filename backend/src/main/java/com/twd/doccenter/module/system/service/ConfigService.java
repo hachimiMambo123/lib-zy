@@ -72,6 +72,7 @@ public class ConfigService {
     @Transactional
     public Long create(ConfigSaveRequest request, LoginUser operator, HttpServletRequest httpRequest) {
         String configKey = request.getConfigKey().trim();
+        protectSearchKey(configKey);
         requireConfigKeyAvailable(configKey, null);
         validateValue(request.getValueType(), request.getConfigValue());
 
@@ -93,8 +94,9 @@ public class ConfigService {
     /** 编辑配置（值、类型、启停、备注） */
     @Transactional
     public void update(Long id, ConfigSaveRequest request, LoginUser operator, HttpServletRequest httpRequest) {
-        requireConfig(id);
+        protectSearchKey(requireConfig(id).getConfigKey());
         String configKey = request.getConfigKey().trim();
+        protectSearchKey(configKey);
         requireConfigKeyAvailable(configKey, id);
         validateValue(request.getValueType(), request.getConfigValue());
 
@@ -119,10 +121,26 @@ public class ConfigService {
     @Transactional
     public void delete(Long id, LoginUser operator, HttpServletRequest httpRequest) {
         SysConfig config = requireConfig(id);
+        protectSearchKey(config.getConfigKey());
         sysConfigMapper.deleteById(id);
         operLogService.recordSuccess(OperModule.SYSTEM, BIZ_DELETE, id,
                 operator.getUserId(), operator.getRealName(), httpRequest);
         log.info("删除系统配置 configId={} key={} 操作人={}", id, config.getConfigKey(), operator.getUsername());
+    }
+
+    private void protectSearchKey(String key) {
+        if ("ai.search.enabled".equalsIgnoreCase(key.trim()))
+            throw new BizException("智能检索开关须通过专用启用确认接口修改，不能新增、改名或删除");
+    }
+
+    @Transactional
+    public void updateSearchEnabled(boolean enabled, LoginUser operator, HttpServletRequest request) {
+        SysConfig config = sysConfigMapper.selectOne(Wrappers.<SysConfig>lambdaQuery().eq(SysConfig::getConfigKey,"ai.search.enabled"));
+        if (config == null) throw new BizException("缺少智能检索配置，请先执行数据库升级脚本");
+        config.setConfigValue(Boolean.toString(enabled)); config.setStatus(1);
+        if (sysConfigMapper.updateById(config) != 1) throw new BizException("配置保存失败，请重试");
+        operLogService.recordSuccess(OperModule.SYSTEM, enabled ? "SEARCH_ENABLE_CONFIRMED" : "SEARCH_DISABLE",
+                config.getId(),operator.getUserId(),operator.getRealName(),request);
     }
 
     private SysConfig requireConfig(Long id) {

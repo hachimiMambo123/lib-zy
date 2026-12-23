@@ -353,3 +353,20 @@ ON DUPLICATE KEY UPDATE category_id   = new.category_id,
                         sort_no       = new.sort_no,
                         options_json  = new.options_json,
                         status        = new.status;
+
+-- 用户确认追加：智能检索（默认关闭）
+INSERT INTO sys_config(config_key,config_name,config_value,value_type,remark,status)
+SELECT 'ai.search.enabled','智能检索与文档问答','false',3,'启用前须确认正文、向量化文本和问题发送至配置的云端模型',1
+WHERE NOT EXISTS(SELECT 1 FROM sys_config WHERE config_key='ai.search.enabled');
+
+INSERT INTO sys_menu(parent_id,menu_name,menu_type,path,component,permission_code,icon,sort_no,visible,status)
+SELECT p.id,'智能检索',1,'/doc/search',NULL,'doc:document:smartSearch','Search',5,1,1
+FROM sys_menu p WHERE p.path='/doc' AND NOT EXISTS(SELECT 1 FROM sys_menu WHERE path='/doc/search');
+UPDATE sys_menu SET menu_type=1, component=NULL WHERE path='/doc/search';
+INSERT INTO sys_menu(parent_id,menu_name,menu_type,path,component,permission_code,icon,sort_no,visible,status)
+SELECT p.id,'文档问答',2,'/doc/search/qa','doc/search/qa/index','doc:document:smartSearch','Document',1,1,1 FROM sys_menu p WHERE p.path='/doc/search' AND NOT EXISTS(SELECT 1 FROM sys_menu WHERE path='/doc/search/qa');
+INSERT INTO sys_menu(parent_id,menu_name,menu_type,path,component,permission_code,icon,sort_no,visible,status)
+SELECT p.id,'业务查询',2,'/doc/search/business','doc/search/business/index','doc:document:smartSearch','Search',2,1,1 FROM sys_menu p WHERE p.path='/doc/search' AND NOT EXISTS(SELECT 1 FROM sys_menu WHERE path='/doc/search/business');
+INSERT IGNORE INTO sys_role_menu(role_id,menu_id)
+SELECT r.id,m.id FROM sys_role r JOIN sys_menu m ON m.path IN ('/doc/search','/doc/search/qa','/doc/search/business') WHERE r.role_code IN ('ADMIN','USER','DOC_ADMIN','DEPT_ADMIN','APPROVER');
+

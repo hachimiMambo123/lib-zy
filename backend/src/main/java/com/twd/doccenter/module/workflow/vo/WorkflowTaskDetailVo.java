@@ -106,4 +106,10 @@ public class WorkflowTaskDetailVo {
 
     /** 当前登录用户能否处理这条任务（待处理 + 对该文档有审核权限；超管恒为真） */
     private Boolean canApprove;
+
+    /** 当前用户是否有资格对该演示文档生成 AI 审核辅助（待处理且有审核权限） */
+    private Boolean canAiReview;
+
+    /** 当前环境是否已启用并配置好模型服务 */
+    private Boolean aiReviewEnabled;
 }

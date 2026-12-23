@@ -8,9 +8,7 @@ import java.util.List;
 /**
  * 用户批量导入结果（需求 M03-003）。
  *
- * <p>整批校验通过才写入：只要有一行不合格就整批不导入，并把每一行的原因列出来，
- * 避免留下"半批数据"——一半成功一半失败时，用户既不敢重跑，也难以手工比对缺了谁。
- * 因此结果里的 {@code successCount} 要么是全量，要么是 0。
+ * <p>合格行写入，问题行跳过，并返回逐行错误明细。
  */
 @Data
 public class UserImportResultVo {
@@ -27,7 +25,7 @@ public class UserImportResultVo {
     /** 失败明细，逐行说明原因 */
     private List<RowError> errors = new ArrayList<>();
 
-    /** 标记整批未导入，前端据此提示"已全部回滚，请修正后重新导入" */
+    /** 兼容旧调用方的失败标记方法 */
     public void markAllFailed() {
         this.successCount = 0;
         this.failureCount = errors.size();

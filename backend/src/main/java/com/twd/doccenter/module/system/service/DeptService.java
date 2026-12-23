@@ -18,6 +18,7 @@ import com.twd.doccenter.module.system.mapper.SysUserRoleMapper;
 import com.twd.doccenter.security.LoginSessionStore;
 import com.twd.doccenter.module.system.vo.DeptDetailVo;
 import com.twd.doccenter.module.system.vo.DeptTreeVo;
+import com.twd.doccenter.module.system.vo.DeptUserCountVo;
 import com.twd.doccenter.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -72,10 +73,16 @@ public class DeptService {
                 .orderByAsc(SysDept::getSortNo)
                 .orderByAsc(SysDept::getId));
         Map<Long, String> leaderNames = leaderNames(depts);
+        Map<Long, Long> userCounts = new LinkedHashMap<>();
+        for (DeptUserCountVo count : sysDeptMapper.selectUserCountsByDept()) {
+            userCounts.put(count.getDeptId(), count.getUserCount());
+        }
 
         Map<Long, DeptTreeVo> nodeMap = new LinkedHashMap<>();
         for (SysDept dept : depts) {
-            nodeMap.put(dept.getId(), toTreeVo(dept, leaderNames));
+            DeptTreeVo node = toTreeVo(dept, leaderNames);
+            node.setUserCount(userCounts.getOrDefault(dept.getId(), 0L));
+            nodeMap.put(dept.getId(), node);
         }
 
         List<DeptTreeVo> roots = new ArrayList<>();
@@ -91,7 +98,20 @@ public class DeptService {
             }
             parent.getChildren().add(node);
         }
+        roots.forEach(this::setSubtreeUserCount);
         return roots;
+    }
+
+    /** 上级部门人数包含自身及全部下级部门的用户数 */
+    private long setSubtreeUserCount(DeptTreeVo node) {
+        long userCount = node.getUserCount() == null ? 0L : node.getUserCount();
+        if (node.getChildren() != null) {
+            for (DeptTreeVo child : node.getChildren()) {
+                userCount += setSubtreeUserCount(child);
+            }
+        }
+        node.setUserCount(userCount);
+        return userCount;
     }
 
     /** 部门详情（右侧信息区） */

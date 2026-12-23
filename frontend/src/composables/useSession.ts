@@ -1,8 +1,9 @@
 import { logout as logoutApi } from '@/api/auth'
-import router, { LOGIN_PATH, resetDynamicRoutes } from '@/router'
+import router, { LAYOUT_ROUTE_NAME, LOGIN_PATH, resetDynamicRoutes } from '@/router'
 import { usePermissionStore } from '@/stores/permission'
 import { useTabsStore } from '@/stores/tabs'
 import { useUserStore } from '@/stores/user'
+import { recordLogout } from '@/utils/loginHistory'
 
 /**
  * 会话收尾：退出登录与"修改密码后必须重新登录"两条路径都走这里。
@@ -33,6 +34,14 @@ export function useSession() {
    * 卡在页面里报错反而更糟；服务端会话有有效期兜底。
    */
   async function logout(): Promise<void> {
+    const userId = userStore.userInfo?.userId
+    const route = router.currentRoute.value
+    if (userId !== undefined) {
+      const exitPath = route.matched.some((record) => record.name === LAYOUT_ROUTE_NAME)
+        ? route.fullPath
+        : null
+      recordLogout(userId, exitPath)
+    }
     try {
       await logoutApi()
     } catch (error) {

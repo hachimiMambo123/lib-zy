@@ -27,6 +27,7 @@ export const usePermissionStore = defineStore('permission', () => {
   const dynamicRoutes = ref<RouteRecordRaw[]>([])
 
   function setMenuTree(menus: MenuTreeItem[]): void {
+    menus = normalizeSmartSearchMenus(menus)
     // 导航树只保留可见项；路由要从完整菜单树生成——隐藏菜单（visible = 0）也要能按路径访问
     menuTree.value = filterNavigationMenus(menus)
     dynamicRoutes.value = toRoutes(menus)
@@ -39,6 +40,29 @@ export const usePermissionStore = defineStore('permission', () => {
 
   return { menuTree, dynamicRoutes, setMenuTree, clear }
 })
+
+/**
+ * 兼容旧数据库菜单：父级智能检索已授权时，补齐两个固定子入口。
+ * 这里只补导航节点，不新增后端权限；两个页面的接口仍由服务端权限校验。
+ */
+function normalizeSmartSearchMenus(menus: MenuTreeItem[]): MenuTreeItem[] {
+  return menus.map((menu) => {
+    const children = menu.children ? normalizeSmartSearchMenus(menu.children) : undefined
+    if (menu.path !== '/doc/search' || menu.status !== EnableStatus.ENABLED) {
+      return children ? { ...menu, children } : menu
+    }
+    const existing = children ?? []
+    const makeChild = (path: string, name: string, component: string, icon: string, sortNo: number): MenuTreeItem => ({
+      id: -Math.abs(path.length + sortNo), parentId: menu.id, menuName: name, menuType: MenuType.MENU,
+      path, component, permissionCode: menu.permissionCode ?? 'doc:document:smartSearch', icon,
+      sortNo, visible: MenuVisible.VISIBLE, status: EnableStatus.ENABLED,
+    })
+    const additions: MenuTreeItem[] = []
+    if (!existing.some((item) => item.path === '/doc/search/qa')) additions.push(makeChild('/doc/search/qa', '文档问答', 'doc/search/qa/index', 'Document', 1))
+    if (!existing.some((item) => item.path === '/doc/search/business')) additions.push(makeChild('/doc/search/business', '业务查询', 'doc/search/business/index', 'Search', 2))
+    return { ...menu, menuType: MenuType.DIRECTORY, component: null, children: [...existing, ...additions].sort((a, b) => a.sortNo - b.sortNo) }
+  })
+}
 
 /**
  * 只保留导航用的目录与菜单：按钮、接口不进左侧菜单，停用与隐藏的也不进。

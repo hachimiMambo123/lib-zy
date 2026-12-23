@@ -120,6 +120,7 @@ public class FileService {
     private final OperLogService operLogService;
     private final DocAccessLogService docAccessLogService;
     private final DocumentService documentService;
+    private final OfficePreviewService officePreviewService;
 
     /**
      * Spring 侧的上传兜底上限（{@code spring.servlet.multipart.max-file-size}）。
@@ -248,13 +249,13 @@ public class FileService {
             }
         }
         List<DocFileVo> files = docFileObjectMapper.selectVersionFiles(query.getDocumentId(), query.getVersionId());
-        files.forEach(file -> file.setPreviewable(isPreviewable(file.getFileExt())));
+        files.forEach(file -> file.setPreviewable(isPreviewSupported(file.getFileExt())));
         return files;
     }
 
     /**
-     * 预览链接（需求 M09-003、M09-004）：只对浏览器能直接渲染的格式发放，
-     * 其余类型明确拒绝并引导下载，避免前端打开一个空白页。
+     * 预览链接（需求 M09-003、M09-004）：浏览器可直接渲染的格式直接发链接；
+     * Office 格式先检查权限，再转换为 PDF；其余类型明确拒绝并引导下载。
      *
      * <p>文件挂在文档版本上时写一条访问日志（{@code access_type = 2 在线预览}）。
      */
@@ -263,8 +264,16 @@ public class FileService {
         DocFileVo owner = docFileObjectMapper.selectFileOwner(fileId);
         // 先判权限再判格式：不支持的格式不该成为"这个文件存在且我能看到"的信号
         requireFileAccess(file, owner, operator, DocumentAccessVo::getCanPreview, "没有预览该文档的权限");
+        if (isOfficeDocument(file.getFileExt())) {
+            if (owner == null || owner.getVersionId() == null) {
+                throw unsupportedPreview(file);
+            }
+            DocFileObject preview = officePreviewService.previewFile(file, owner.getVersionId(), operator);
+            recordAccess(owner, DocAccessType.PREVIEW, operator, request);
+            return buildUrl(preview, false);
+        }
         if (!isPreviewable(file.getFileExt())) {
-            throw new BizException("该文件类型（" + file.getFileExt() + "）不支持在线预览，请下载后查看");
+            throw unsupportedPreview(file);
         }
         recordAccess(owner, DocAccessType.PREVIEW, operator, request);
         return buildUrl(file, false);
@@ -326,7 +335,7 @@ public class FileService {
         vo.setOriginalFileName(file.getOriginalFileName());
         vo.setFileSize(file.getFileSize());
         vo.setContentType(file.getContentType());
-        vo.setPreviewable(isPreviewable(file.getFileExt()));
+        vo.setPreviewable(isPreviewSupported(file.getFileExt()));
         vo.setUrl(minioStorage.presignedGetUrl(file.getObjectKey(), file.getOriginalFileName(),
                 file.getContentType(), attachment));
         vo.setExpiresAt(LocalDateTime.now().plusMinutes(minioStorage.presignExpireMinutes()));
@@ -343,13 +352,30 @@ public class FileService {
     }
 
     /**
-     * 后缀是否可在线预览（PDF / 图片 / 纯文本三类，不做服务端格式转换）。
-     *
-     * <p>公开给模块十的开放接口复用：那边返回的预览链接是否给出，判定口径必须与文件服务一致，
-     * 否则会出现"文件服务说不可预览、开放接口却给了预览链接"这种自相矛盾。
+     * 后缀是否能由浏览器直接渲染（PDF / 图片 / 纯文本）。开放接口复用该判定，
+     * 因为开放接口只签发源对象 URL，不触发需登录权限的 Office 转换。
      */
     public boolean isPreviewable(String fileExt) {
+        return fileExt != null && (PREVIEWABLE_EXT.contains(fileExt.toLowerCase(Locale.ROOT))
+                || isOfficeDocument(fileExt));
+    }
+
+    /** 后缀是否能由浏览器直接渲染；开放接口只签源对象 URL，不执行 Office 转换。 */
+    public boolean isDirectlyPreviewable(String fileExt) {
         return fileExt != null && PREVIEWABLE_EXT.contains(fileExt.toLowerCase(Locale.ROOT));
+    }
+
+    private boolean isPreviewSupported(String fileExt) {
+        return isPreviewable(fileExt) || isOfficeDocument(fileExt);
+    }
+
+    private boolean isOfficeDocument(String fileExt) {
+        return fileExt != null && Set.of("doc", "docm", "docx", "xls", "xlsx", "ppt", "pptx")
+                .contains(fileExt.toLowerCase(Locale.ROOT));
+    }
+
+    private BizException unsupportedPreview(DocFileObject file) {
+        return new BizException("该文件类型（" + file.getFileExt() + "）不支持在线预览，请下载后查看");
     }
 
     /**
@@ -485,7 +511,7 @@ public class FileService {
         vo.setFileMd5(fileObject.getFileMd5());
         vo.setFileSha256(fileObject.getFileSha256());
         vo.setUploadStatus(fileObject.getUploadStatus());
-        vo.setPreviewable(isPreviewable(fileObject.getFileExt()));
+        vo.setPreviewable(isPreviewSupported(fileObject.getFileExt()));
         vo.setCreatedAt(fileObject.getCreatedAt());
         return vo;
     }

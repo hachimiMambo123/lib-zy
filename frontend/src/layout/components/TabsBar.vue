@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Close } from '@element-plus/icons-vue'
 
 import { HOME_PATH } from '@/router'
+import { tabPath } from '@/stores/tabs'
 import { useTabsStore, type TabItem } from '@/stores/tabs'
 
 const route = useRoute()
@@ -18,7 +19,7 @@ function currentTab(): TabItem | null {
     return null
   }
   return {
-    path: route.path,
+    path: tabPath(route.path),
     title: route.meta.title,
     name: typeof route.name === 'string' ? route.name : undefined,
     icon: typeof route.meta.icon === 'string' ? route.meta.icon : undefined,
@@ -39,12 +40,13 @@ watch(
 )
 
 function isActiveTab(tab: TabItem): boolean {
-  return tab.path === activePath.value
+  return tab.path === tabPath(activePath.value)
 }
 
 function handleTabClick(tab: TabItem): void {
-  if (tab.path !== route.path) {
-    router.push(tab.path)
+  const target = tab.path === '/doc/search' ? '/doc/search/qa' : tab.path
+  if (target !== route.path) {
+    router.push(target)
   }
 }
 
@@ -52,7 +54,7 @@ function handleTabRemove(tab: TabItem): void {
   const index = tabs.value.findIndex((item) => item.path === tab.path)
   tabsStore.removeTab(tab.path)
 
-  if (tab.path !== route.path) {
+  if (tab.path !== tabPath(route.path)) {
     return
   }
   const fallback = tabs.value[index - 1] ?? tabs.value[index]
@@ -130,7 +132,7 @@ function handleWheel(event: WheelEvent): void {
   height: 48px;
   padding: 0 28px;
   overflow: hidden;
-  border-bottom: 1px solid rgb(214 203 184 / 45%);
+  border-bottom: 1px solid #e1e8f2;
   mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
 }
 
@@ -170,7 +172,7 @@ function handleWheel(event: WheelEvent): void {
   color: var(--ink-500);
   white-space: nowrap;
   cursor: pointer;
-  background: rgb(255 253 249 / 55%);
+  background: rgb(255 255 255 / 78%);
   border: 1px solid transparent;
   border-radius: 999px;
   transition:
@@ -186,8 +188,8 @@ function handleWheel(event: WheelEvent): void {
 }
 
 .tabs-bar__chip.is-active {
-  color: #fdf8ef;
-  background: var(--ink-900);
+  color: #ffffff;
+  background: #18304f;
   border-color: var(--ink-900);
   box-shadow: 0 8px 16px -14px rgb(23 36 31 / 80%);
 }
@@ -254,3 +256,5 @@ function handleWheel(event: WheelEvent): void {
   }
 }
 </style>
+
+

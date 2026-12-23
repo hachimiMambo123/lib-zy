@@ -15,6 +15,11 @@ export interface TabItem {
 const STORAGE_KEY = 'docCenter.tabs'
 const HOME_TAB: TabItem = { path: '/home', title: '主页', name: 'Dashboard', icon: 'HomeFilled' }
 
+/** 智能检索的两个子入口共用一个顶部标签。 */
+export function tabPath(path: string): string {
+  return path === '/doc/search/qa' || path === '/doc/search/business' ? '/doc/search' : path
+}
+
 /**
  * 顶部多标签状态：路由变化时登记标签，关闭时移除。
  *
@@ -32,6 +37,7 @@ export const useTabsStore = defineStore('tabs', () => {
   )
 
   function addTab(tab: TabItem): void {
+    tab = { ...tab, path: tabPath(tab.path), ...(tabPath(tab.path) === '/doc/search' ? { title: '智能检索', name: 'DocSearchIndex', icon: 'Search' } : {}) }
     if (tab.path === HOME_TAB.path) {
       tabs.value = [HOME_TAB, ...tabs.value.filter((item) => item.path !== HOME_TAB.path)]
     } else {
@@ -73,7 +79,14 @@ export const useTabsStore = defineStore('tabs', () => {
    * 恢复时保留上次的顺序，当前页标签（本次访问刚登记的）排在最后。
    */
   function restore(keep: (path: string) => boolean): void {
-    const saved = readPersisted().filter((tab) => keep(tab.path))
+    const normalized = readPersisted().map((tab) => {
+      const path = tabPath(tab.path)
+      return path === '/doc/search'
+        ? { ...tab, path, title: '智能检索', name: 'DocSearchIndex', icon: 'Search' }
+        : { ...tab, path }
+    })
+    const saved = Array.from(new Map(normalized.map((tab) => [tab.path, tab] as const)).values())
+      .filter((tab) => keep(tab.path) || tab.path === '/doc/search')
     const extra = tabs.value.filter((tab) => !saved.some((item) => item.path === tab.path))
     tabs.value = [HOME_TAB, ...[...saved, ...extra].filter((tab) => tab.path !== HOME_TAB.path)]
   }

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.twd.doccenter.common.api.PageResult;
 import com.twd.doccenter.common.constant.EnableStatus;
+import com.twd.doccenter.common.constant.DocStatus;
 import com.twd.doccenter.common.constant.OperModule;
 import com.twd.doccenter.common.constant.PermissionSubjectType;
 import com.twd.doccenter.common.constant.PermissionTargetType;
@@ -13,6 +14,7 @@ import com.twd.doccenter.module.audit.service.OperLogService;
 import com.twd.doccenter.module.document.dto.PermissionRuleQuery;
 import com.twd.doccenter.module.document.dto.PermissionRuleSaveRequest;
 import com.twd.doccenter.module.document.entity.DocCategory;
+import com.twd.doccenter.module.document.entity.DocDocument;
 import com.twd.doccenter.module.document.entity.DocPermissionRule;
 import com.twd.doccenter.module.document.mapper.DocCategoryMapper;
 import com.twd.doccenter.module.document.mapper.DocDocumentMapper;
@@ -107,6 +109,7 @@ public class PermissionRuleService {
     public void update(Long ruleId, PermissionRuleSaveRequest request, LoginUser operator,
                        HttpServletRequest httpRequest) {
         DocPermissionRule existing = requireRule(ruleId);
+        requireTargetWritable(existing.getTargetType(), existing.getTargetId());
         // 目标允许改（集中维护页的目标是可选的下拉）；请求里没带就沿用原目标
         Integer targetType = request.getTargetType() == null ? existing.getTargetType() : request.getTargetType();
         Long targetId = request.getTargetId() == null ? existing.getTargetId() : request.getTargetId();
@@ -138,6 +141,7 @@ public class PermissionRuleService {
     @Transactional
     public void delete(Long ruleId, LoginUser operator, HttpServletRequest httpRequest) {
         DocPermissionRule rule = requireRule(ruleId);
+        requireTargetWritable(rule.getTargetType(), rule.getTargetId());
         permissionRuleMapper.deleteById(ruleId);
         operLogService.recordSuccess(OperModule.DOCUMENT, BIZ_DELETE, ruleId,
                 operator.getUserId(), operator.getRealName(), httpRequest);
@@ -191,12 +195,26 @@ public class PermissionRuleService {
             return;
         }
         if (Objects.equals(targetType, PermissionTargetType.DOCUMENT)) {
-            if (documentMapper.countExisting(targetId) == 0) {
+            DocDocument document = documentMapper.selectById(targetId);
+            if (document == null) {
                 throw new BizException("所选文档不存在或已被删除");
             }
+            requireTargetWritable(targetType, targetId);
             return;
         }
         throw new BizException("目标类型不正确");
+    }
+
+    private void requireTargetWritable(Integer targetType, Long targetId) {
+        if (!Objects.equals(targetType, PermissionTargetType.DOCUMENT)) return;
+        DocDocument document = documentMapper.selectById(targetId);
+        if (document == null) throw new BizException("所选文档不存在或已被删除");
+        if (Objects.equals(document.getStatus(), DocStatus.ARCHIVED)) {
+            throw new BizException("文档已归档，无法编辑");
+        }
+        if (Objects.equals(document.getStatus(), DocStatus.VOIDED)) {
+            throw new BizException("文档已作废，无法编辑");
+        }
     }
 
     /** 主体必须存在且处于启用状态 */

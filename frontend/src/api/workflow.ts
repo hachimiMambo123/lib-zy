@@ -1,6 +1,7 @@
 import type { PageResult } from '@/types/api'
 import type {
   ApprovalOpinionPayload,
+  AiReviewResult,
   WorkflowTaskDetail,
   WorkflowTaskQuery,
   WorkflowTaskRow,
@@ -35,4 +36,9 @@ export function approveWorkflowTask(id: number, payload: ApprovalOpinionPayload 
 /** 审批驳回（意见必填，服务端强制） */
 export function rejectWorkflowTask(id: number, payload: ApprovalOpinionPayload): Promise<void> {
   return post<void>(`/workflow/tasks/${id}/reject`, payload)
+}
+
+/** 按需分析待处理审批任务所关联的演示文件 */
+export function aiReviewWorkflowTask(id: number): Promise<AiReviewResult> {
+  return post<AiReviewResult>(`/workflow/tasks/${id}/ai-review`, undefined, { silent: true })
 }

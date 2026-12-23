@@ -22,30 +22,30 @@ echarts.use([BarChart, LineChart, PieChart, GraphicComponent, GridComponent, Too
 const router = useRouter()
 const userStore = useUserStore()
 
-const CHART_INK = '#2a4037'
-const CHART_MUTED = '#87968e'
-const CHART_LINE = '#eee8dd'
+const CHART_INK = '#24466d'
+const CHART_MUTED = '#91a3bd'
+const CHART_LINE = '#edf2f8'
 
 const FILE_TYPE_COLORS = [
-  '#a94f2f',
-  '#386454',
-  '#a77a38',
-  '#557080',
+  '#1f6fe5',
+  '#218c87',
+  '#c78b2c',
+  '#567ca8',
   '#8c6f5a',
-  '#6f8178',
+  '#7185a3',
   '#b0846a',
-  '#a9b5ae',
+  '#b6c3d4',
 ]
 
 const STATUS_COLORS: Record<number, string> = {
-  1: '#557080',
-  2: '#a77a38',
-  3: '#386454',
-  4: '#a94a4a',
-  5: '#a9b5ae',
+  1: '#567ca8',
+  2: '#c78b2c',
+  3: '#218c87',
+  4: '#d94b62',
+  5: '#b6c3d4',
 }
 
-const OPERATION_COLORS = ['#a94f2f', '#386454', '#a77a38', '#557080', '#8c6f5a', '#a9b5ae']
+const OPERATION_COLORS = ['#1f6fe5', '#218c87', '#c78b2c', '#567ca8', '#8c6f5a', '#b6c3d4']
 
 const CHANGE_TYPE_LABELS: Record<string, string> = {
   CREATE_DOC: '创建文档',
@@ -218,15 +218,15 @@ function renderTrend(): void {
   const chart = echarts.init(trendRef.value)
   const points = data.value.trend
   chart.setOption({
-    color: ['#a94f2f', '#386454'],
+    color: ['#1f6fe5', '#218c87'],
     grid: { left: 8, right: 18, top: 38, bottom: 4, containLabel: true },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#1e2f28',
+      backgroundColor: '#18304f',
       borderWidth: 0,
       padding: [10, 14],
-      textStyle: { color: '#f8f1e6', fontSize: 12 },
-      axisPointer: { type: 'line', lineStyle: { color: '#c9b9a2', type: 'dashed' } },
+      textStyle: { color: '#ffffff', fontSize: 12 },
+      axisPointer: { type: 'line', lineStyle: { color: '#b9c9df', type: 'dashed' } },
     },
     legend: {
       right: 4,
@@ -242,7 +242,7 @@ function renderTrend(): void {
       boundaryGap: false,
       data: points.map((point) => point.date),
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: '#ded5c6' } },
+      axisLine: { lineStyle: { color: '#d5dfec' } },
       axisLabel: { color: CHART_MUTED, fontSize: 11, margin: 14 },
     },
     yAxis: {
@@ -296,13 +296,13 @@ function renderStatus(): void {
   const chart = echarts.init(statusRef.value)
   const statuses = data.value.statusCounts
   chart.setOption({
-    color: statuses.map((item) => STATUS_COLORS[item.status] ?? '#a9b5ae'),
+    color: statuses.map((item) => STATUS_COLORS[item.status] ?? '#b6c3d4'),
     tooltip: {
       trigger: 'item',
-      backgroundColor: '#1e2f28',
+      backgroundColor: '#18304f',
       borderWidth: 0,
       padding: [10, 14],
-      textStyle: { color: '#f8f1e6', fontSize: 12 },
+      textStyle: { color: '#ffffff', fontSize: 12 },
       formatter: '{b}<br/>{c} 份 · {d}%',
     },
     series: [
@@ -311,7 +311,7 @@ function renderStatus(): void {
         radius: ['62%', '84%'],
         center: ['50%', '50%'],
         avoidLabelOverlap: true,
-        itemStyle: { borderColor: '#fffdf9', borderWidth: 3 },
+        itemStyle: { borderColor: '#ffffff', borderWidth: 3 },
         label: { show: false },
         labelLine: { show: false },
         emphasis: { scale: true, scaleSize: 4 },
@@ -357,10 +357,10 @@ function renderFileTypes(): void {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
-      backgroundColor: '#1e2f28',
+      backgroundColor: '#18304f',
       borderWidth: 0,
       padding: [10, 14],
-      textStyle: { color: '#f8f1e6', fontSize: 12 },
+      textStyle: { color: '#ffffff', fontSize: 12 },
     },
     xAxis: {
       type: 'value',
@@ -376,7 +376,7 @@ function renderFileTypes(): void {
       data: items.map((item) => item.label),
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: '#45584f', fontSize: 12, margin: 12 },
+      axisLabel: { color: '#456287', fontSize: 12, margin: 12 },
     },
     series: [
       {
@@ -397,7 +397,7 @@ function renderFileTypes(): void {
           distance: 8,
         },
         showBackground: true,
-        backgroundStyle: { color: '#f6f1e7', borderRadius: 6 },
+        backgroundStyle: { color: '#edf3fa', borderRadius: 6 },
       },
     ],
   })
@@ -796,11 +796,11 @@ function openDocument(id: number): void {
   justify-content: space-between;
   padding: 32px 34px;
   overflow: hidden;
-  color: #f8f1e6;
+  color: #ffffff;
   background:
-    radial-gradient(circle at 82% 8%, rgb(188 98 64 / 26%), transparent 32%),
-    radial-gradient(circle at 8% 100%, rgb(56 100 84 / 42%), transparent 36%),
-    linear-gradient(140deg, #17241f 0%, #1e3129 58%, #263e33 100%);
+    radial-gradient(circle at 82% 8%, rgb(46 123 234 / 20%), transparent 32%),
+    radial-gradient(circle at 8% 100%, rgb(33 140 135 / 24%), transparent 36%),
+    linear-gradient(140deg, #152a46 0%, #18304f 58%, #1c3c64 100%);
   border-radius: var(--radius-xl);
   box-shadow: 0 30px 70px -52px rgb(23 36 31 / 70%);
 }
@@ -823,10 +823,10 @@ function openDocument(id: number): void {
   width: 260px;
   height: 260px;
   content: '';
-  border: 1px solid rgb(248 241 230 / 8%);
+  border: 1px solid rgb(255 255 255 / 8%);
   border-radius: 50%;
   box-shadow:
-    0 0 0 34px rgb(248 241 230 / 3%),
+    0 0 0 34px rgb(255 255 255 / 3%),
     0 0 0 68px rgb(248 241 230 / 2%);
 }
 
@@ -862,7 +862,7 @@ function openDocument(id: number): void {
   margin: 12px 0 0;
   font-size: 13px;
   line-height: 1.8;
-  color: rgb(248 241 230 / 62%);
+  color: rgb(255 255 255 / 62%);
 }
 
 .hero__actions {
@@ -884,8 +884,8 @@ function openDocument(id: number): void {
   font-weight: 500;
   color: var(--ink-950);
   cursor: pointer;
-  background: #f4e7d5;
-  border: 1px solid #f4e7d5;
+  background: #eaf2ff;
+  border: 1px solid #eaf2ff;
   border-radius: 9px;
   transition:
     background-color 0.16s ease,
@@ -893,19 +893,19 @@ function openDocument(id: number): void {
 }
 
 .hero__action:hover {
-  background: #fff6e8;
-  border-color: #fff6e8;
+  background: #f3f7ff;
+  border-color: #f3f7ff;
 }
 
 .hero__action.is-ghost {
-  color: #f8f1e6;
+  color: #ffffff;
   background: transparent;
-  border-color: rgb(248 241 230 / 24%);
+  border-color: rgb(255 255 255 / 24%);
 }
 
 .hero__action.is-ghost:hover {
-  background: rgb(248 241 230 / 8%);
-  border-color: rgb(248 241 230 / 38%);
+  background: rgb(255 255 255 / 8%);
+  border-color: rgb(255 255 255 / 38%);
 }
 
 .hero__updated {
@@ -913,7 +913,7 @@ function openDocument(id: number): void {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.06em;
-  color: rgb(248 241 230 / 36%);
+  color: rgb(255 255 255 / 36%);
 }
 
 .hero__stats {
@@ -931,7 +931,7 @@ function openDocument(id: number): void {
 
 .hero__stat span {
   font-size: 11px;
-  color: rgb(248 241 230 / 48%);
+  color: rgb(255 255 255 / 48%);
 }
 
 .hero__stat strong {
@@ -940,13 +940,13 @@ function openDocument(id: number): void {
   font-size: 30px;
   font-weight: 600;
   line-height: 1.1;
-  color: #f8f1e6;
+  color: #ffffff;
 }
 
 .hero__stat small {
   margin-top: 2px;
   font-size: 10px;
-  color: rgb(248 241 230 / 40%);
+  color: rgb(255 255 255 / 40%);
 }
 
 .hero__watermark {
@@ -957,7 +957,7 @@ function openDocument(id: number): void {
   font-size: 100px;
   font-weight: 700;
   line-height: 1;
-  color: rgb(248 241 230 / 3%);
+  color: rgb(255 255 255 / 3%);
   letter-spacing: 0.02em;
   pointer-events: none;
 }
@@ -1084,7 +1084,7 @@ function openDocument(id: number): void {
 }
 
 .metric-card__change.is-down {
-  color: #a94a4a;
+  color: #d94b62;
 }
 
 .metric-card__change.is-flat {
@@ -1446,7 +1446,7 @@ function openDocument(id: number): void {
 }
 
 .change-row__dot.is-negative {
-  background: #a94a4a;
+  background: #d94b62;
 }
 
 .change-row__dot.is-pending {
@@ -1582,3 +1582,6 @@ function openDocument(id: number): void {
   }
 }
 </style>
+
+
+

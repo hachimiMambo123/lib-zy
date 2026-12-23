@@ -1,0 +1,12 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.17.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"
+    environment:
+      QDRANT__SERVICE__API_KEY: ${AI_SEARCH_QDRANT_API_KEY:?Set AI_SEARCH_QDRANT_API_KEY}
+    volumes:
+      - document-search-vectors:/qdrant/storage
+volumes:
+  document-search-vectors:

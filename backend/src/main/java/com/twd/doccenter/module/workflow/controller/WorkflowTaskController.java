@@ -5,6 +5,8 @@ import com.twd.doccenter.common.api.PageResult;
 import com.twd.doccenter.module.workflow.dto.ApprovalOpinionRequest;
 import com.twd.doccenter.module.workflow.dto.WorkflowTaskQuery;
 import com.twd.doccenter.module.workflow.service.ApprovalQueryService;
+import com.twd.doccenter.module.workflow.ai.AiReviewService;
+import com.twd.doccenter.module.workflow.ai.vo.AiReviewResult;
 import com.twd.doccenter.module.workflow.service.ApprovalService;
 import com.twd.doccenter.module.workflow.vo.WorkflowTaskDetailVo;
 import com.twd.doccenter.module.workflow.vo.WorkflowTaskVo;
@@ -37,6 +39,7 @@ public class WorkflowTaskController {
 
     private final ApprovalQueryService approvalQueryService;
     private final ApprovalService approvalService;
+    private final AiReviewService aiReviewService;
 
     /** 审批任务分页查询（业务单号/标题/文档名称、任务状态、业务类型） */
     @GetMapping
@@ -50,6 +53,13 @@ public class WorkflowTaskController {
     @RequiresPermission("workflow:task:view")
     public ApiResponse<WorkflowTaskDetailVo> detail(@PathVariable Long id) {
         return ApiResponse.success(approvalQueryService.detail(id, LoginUserContext.require()));
+    }
+
+    /** 按需生成该版本的审批辅助摘要与核查提示 */
+    @PostMapping("/{id}/ai-review")
+    @RequiresPermission("workflow:task:view")
+    public ApiResponse<AiReviewResult> aiReview(@PathVariable Long id, HttpServletRequest httpRequest) {
+        return ApiResponse.success(aiReviewService.review(id, LoginUserContext.require(), httpRequest));
     }
 
     /** 审批通过（意见可选） */

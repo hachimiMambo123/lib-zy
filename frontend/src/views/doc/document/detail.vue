@@ -10,6 +10,7 @@ import {
   deletePermissionRule,
   enableDocument,
   getDocument,
+  getCategoryTree,
   getDocumentAccess,
   getDocumentApprovalFlow,
   listDocumentAccessLogs,
@@ -22,6 +23,7 @@ import {
   pagePermissionRules,
   publishDocumentVersion,
   rollbackDocumentVersion,
+  updateDocument,
   saveDocumentExtFields,
   submitDocumentApproval,
   uploadDocumentVersion,
@@ -29,6 +31,8 @@ import {
 } from '@/api/document'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import FileUpload from '@/components/FileUpload.vue'
+import ContentRecognitionDialog from '@/components/ContentRecognitionDialog.vue'
+import { recognizeFileContent } from '@/api/file'
 import PermissionActionList from '@/components/PermissionActionList.vue'
 import {
   FieldType,
@@ -49,7 +53,7 @@ import {
   yesNoLabel,
 } from '@/constants/document'
 import type {
-
+  CategoryNode,
   PermissionRule,
   PermissionRulePayload,
   PermissionSubject,
@@ -66,6 +70,7 @@ import type {
   DocumentVersion,
 } from '@/types/document'
 import type { ApprovalFlow } from '@/types/workflow'
+import type { ContentRecognition } from '@/types/file'
 import { useTabsStore } from '@/stores/tabs'
 import {
   approvalActionTypeLabel,
@@ -96,7 +101,8 @@ const documentId = computed(() => Number(route.params.id))
 const loading = ref(false)
 const detail = ref<DocumentDetail | null>(null)
 const access = ref<DocumentAccess | null>(null)
-const activeTab = ref('overview')
+const isReadOnlyDocument = computed(() => detail.value?.status === 4 || detail.value?.status === 5)
+const activeTab = ref(route.query.tab === 'approval' ? 'approval' : 'overview')
 
 const versions = ref<DocumentVersion[]>([])
 const extFields = ref<DocumentExtValue[]>([])
@@ -115,6 +121,9 @@ const uploadedFileId = ref<number | null>(null)
 const uploadedFileName = ref('')
 const uploadForm = reactive({ versionNo: '', bumpMajor: false, changeSummary: '' })
 const uploading = ref(false)
+const recognitionVisible = ref(false)
+const recognitionResult = ref<ContentRecognition | null>(null)
+const recognitionCategories = ref<Array<{ id: number; label: string }>>([])
 
 const previewVisible = ref(false)
 const previewFileId = ref<number | null>(null)
@@ -131,7 +140,11 @@ const permissionForm = reactive({
 
 /** 审批流程页签（模块七）：版本筛选 + 摘要 + 流转节点表；取不到数据时为 null，页签显示空态 */
 const approvalFlow = ref<ApprovalFlow | null>(null)
-const approvalVersionId = ref<number | null>(null)
+function notificationVersionId(): number | null {
+  const value = Number(route.query.versionId)
+  return Number.isSafeInteger(value) && value > 0 ? value : null
+}
+const approvalVersionId = ref<number | null>(notificationVersionId())
 
 /** 提交审核弹窗（版本行上的按钮） */
 const submitApprovalVisible = ref(false)
@@ -153,7 +166,16 @@ const latestVersion = computed<DocumentVersion | null>(() => {
 })
 
 onMounted(loadAll)
-watch(documentId, () => void loadAll())
+watch(documentId, () => {
+  approvalVersionId.value = notificationVersionId()
+  void loadAll()
+})
+watch(() => [route.query.tab, route.query.versionId], () => {
+  if (route.path !== `/doc/document-detail/${detail.value?.id}` || route.query.tab !== 'approval') return
+  activeTab.value = 'approval'
+  approvalVersionId.value = notificationVersionId()
+  void loadApprovalFlow()
+})
 
 /**
  * 顶部标签的标题带上文档名。
@@ -326,9 +348,57 @@ function openUploadVersion(): void {
   uploadDialogVisible.value = true
 }
 
-function handleFileUploaded(file: { id: number; originalFileName: string }): void {
+async function handleFileUploaded(file: { id: number; originalFileName: string }): Promise<void> {
   uploadedFileId.value = file.id
   uploadedFileName.value = file.originalFileName
+  try {
+    recognitionResult.value = await recognizeFileContent(file.id)
+  } catch {
+    recognitionResult.value = { fileId: file.id, docName: file.originalFileName.replace(/\.[^.]+$/, ''), docNo: null,
+      effectiveDate: null, suggestedCategoryId: null, suggestedCategoryName: null,
+      message: '文件已上传，请手动核对并填写文档信息。' }
+  }
+  try {
+    const tree = await getCategoryTree({ silent: true })
+    const flatten = (nodes: CategoryNode[]): void => {
+      for (const node of nodes) {
+        recognitionCategories.value.push({ id: node.id, label: node.categoryName })
+        flatten(node.children ?? [])
+      }
+    }
+    recognitionCategories.value = []
+    flatten(tree)
+  } catch {
+    recognitionCategories.value = []
+  }
+  recognitionVisible.value = true
+}
+
+async function applyRecognition(value: ContentRecognition): Promise<void> {
+  if (!detail.value) return
+  try {
+    await updateDocument(documentId.value, {
+      docNo: detail.value.docNo,
+      docName: value.docName || detail.value.docName,
+      drawingNo: detail.value.drawingNo,
+      categoryId: value.suggestedCategoryId ?? detail.value.categoryId,
+      deptId: detail.value.deptId,
+      ownerUserId: detail.value.ownerUserId,
+      versionRuleId: detail.value.versionRuleId,
+      tagIds: (detail.value.tags ?? []).map((tag) => tag.id),
+      parentDocumentId: detail.value.parentDocumentId,
+      accessPolicy: detail.value.accessPolicy,
+      confidentialityLevel: detail.value.confidentialityLevel,
+      controlLevel: detail.value.controlLevel,
+      sourceType: detail.value.sourceType,
+      keywords: detail.value.keywords,
+      description: detail.value.description,
+      effectiveDate: value.effectiveDate ? `${value.effectiveDate}T00:00:00` : detail.value.effectiveDate,
+    })
+    recognitionVisible.value = false
+    ElMessage.success('识别建议已保存')
+    await loadAll()
+  } catch { /* request interceptor shows the reason */ }
 }
 
 async function submitVersion(): Promise<void> {
@@ -502,6 +572,17 @@ function isNumberField(field: DocumentExtValue): boolean {
 
 function isDateField(field: DocumentExtValue): boolean {
   return field.fieldType === FieldType.DATE
+}
+
+function tagTextColor(background: string | null | undefined): string {
+  const value = background?.trim().replace(/^#/, '')
+  if (!value || !/^(?:[\da-f]{3}|[\da-f]{6})$/i.test(value)) return '#24342f'
+  const hex = value.length === 3 ? [...value].map((part) => part + part).join('') : value
+  const channels = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
+  const luminance = channels
+    .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0)
+  return luminance > 0.42 ? '#24342f' : '#ffffff'
 }
 </script>
 
@@ -687,7 +768,13 @@ function isDateField(field: DocumentExtValue): boolean {
         <el-tab-pane label="权限" name="permission">
           <div class="section__note">仅按本文件配置的权限规则控制（文档级规则优先于分类级）。</div>
           <div class="tab-actions">
-            <el-button v-permission="'doc:permission:add'" size="small" type="primary" @click="openPermissionDialog">
+            <el-button
+              v-if="!isReadOnlyDocument"
+              v-permission="'doc:permission:add'"
+              size="small"
+              type="primary"
+              @click="openPermissionDialog"
+            >
               新增规则
             </el-button>
           </div>
@@ -708,7 +795,13 @@ function isDateField(field: DocumentExtValue): boolean {
             </el-table-column>
             <el-table-column label="操作" width="90" fixed="right">
               <template #default="{ row }">
-                <el-button v-permission="'doc:permission:delete'" link type="danger" @click="handleDeleteRule(row)">
+                <el-button
+                  v-if="!isReadOnlyDocument"
+                  v-permission="'doc:permission:delete'"
+                  link
+                  type="danger"
+                  @click="handleDeleteRule(row)"
+                >
                   删除
                 </el-button>
               </template>
@@ -728,6 +821,7 @@ function isDateField(field: DocumentExtValue): boolean {
                   v-if="isSelectField(field)"
                   v-model="extForm[String(field.fieldId)]"
                   clearable
+                  :disabled="!access?.canEditMeta"
                   class="full-width"
                 >
                   <el-option v-for="option in fieldOptions(field)" :key="option" :label="option" :value="option" />
@@ -735,12 +829,14 @@ function isDateField(field: DocumentExtValue): boolean {
                 <el-switch
                   v-else-if="isBooleanField(field)"
                   :model-value="extForm[String(field.fieldId)] === 'true'"
+                  :disabled="!access?.canEditMeta"
                   @update:model-value="(value: boolean) => (extForm[String(field.fieldId)] = String(value))"
                 />
                 <el-input
                   v-else
                   v-model="extForm[String(field.fieldId)]"
                   :placeholder="isNumberField(field) ? '数字' : isDateField(field) ? 'yyyy-MM-dd' : '文本'"
+                  :disabled="!access?.canEditMeta"
                   class="full-width"
                 />
               </el-form-item>
@@ -759,7 +855,13 @@ function isDateField(field: DocumentExtValue): boolean {
 
         <el-tab-pane label="标签" name="tag">
           <template v-if="detail.tags?.length">
-            <el-tag v-for="tag in detail.tags" :key="tag.id" class="bound-tag" :color="tag.color ?? undefined">
+            <el-tag
+              v-for="tag in detail.tags"
+              :key="tag.id"
+              class="bound-tag"
+              :color="tag.color ?? undefined"
+              :style="{ color: tagTextColor(tag.color) }"
+            >
               {{ tag.tagName }}
             </el-tag>
           </template>
@@ -858,6 +960,9 @@ function isDateField(field: DocumentExtValue): boolean {
     <!-- 上传新版本 -->
     <el-dialog v-model="uploadDialogVisible" title="上传新版本" width="560px" append-to-body>
       <FileUpload @success="handleFileUploaded" />
+      <ContentRecognitionDialog v-model="recognitionVisible" :result="recognitionResult"
+        :categories="recognitionCategories" :can-apply="access?.canEditMeta ?? false" lock-doc-no
+        @confirm="applyRecognition" />
       <div v-if="uploadedFileId" class="uploaded-file">
         已选择文件：{{ uploadedFileName }}
       </div>
@@ -1045,6 +1150,11 @@ function isDateField(field: DocumentExtValue): boolean {
 
 .bound-tag {
   margin-right: 6px;
+}
+
+:deep(.tag-bind .el-tag__content) {
+  color: var(--ink-900);
+  font-weight: 600;
 }
 
 .uploaded-file {

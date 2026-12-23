@@ -91,7 +91,7 @@ openssl rand -hex 32
 
 > **本仓库不含任何平台专有的启停脚本。** 开发机上想要一键启停的便利脚本（`.cmd` / `.sh`）请放在仓库外，
 > 或按 `.gitignore` 里 `scripts/*.cmd` 的约定忽略掉——这类脚本里通常写死了本机安装路径，不适合随仓库走。
-> 仓库里 `scripts/` 只放**跨平台**的东西：`init-local-data.sql`（本地初始化数据）与 `seed-demo-data.py`（可选演示数据）。
+> 仓库里 `scripts/` 只放**跨平台**的东西：`init-local-data.sql`（本地初始化数据）、`upgrade-notifications.sql`（既有数据库增加站内通知表）与 `seed-demo-data.py`（可选演示数据）。
 
 ### 3. 建库 + 导入结构与初始化数据
 
@@ -99,7 +99,7 @@ openssl rand -hex 32
 :: 建库
 mysql8 -h127.0.0.1 -P3307 -uroot -p -e "CREATE DATABASE IF NOT EXISTS doc_center DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
 
-:: 表结构（唯一依据，不要手改）：35 张表
+:: 表结构（唯一依据）：原 35 张表 + 站内通知表 `sys_notification`
 mysql8 -h127.0.0.1 -P3307 -uroot -p --default-character-set=utf8mb4 doc_center < "企业图文档管理系统\doc_center.sql"
 
 :: 本地初始化数据：部门、角色、账号、系统管理菜单、四个系统配置
@@ -256,3 +256,9 @@ server {
 | `docs/页面清单.md` | 页面清单、字段与交互对照记录 |
 | `docs/待办清单.md` | 未完成项、待确认口径、已定口径 |
 | `企业图文档管理系统/` | 需求规格说明书、用户版说明文档、`doc_center.sql`、功能模块与进度表 |
+
+### 智能检索与文档问答（追加）
+
+已接入文档中心“智能检索”：关键词与向量混合检索、正文片段、带引用的问答。仅检索当前已发布且当前用户有权查看的版本，不保存问答历史。首版支持 PDF、DOCX、UTF-8 TXT；每文件上限 10 MiB、提取文本上限 50,000 字符。
+
+部署前执行 scripts/upgrade-smart-search.sql，设置 AI_SEARCH_* 环境变量，并用 scripts/qdrant-compose.yml 启动私有向量库。部署开关 AI_SEARCH_ENABLED 默认 false；管理员还需在系统配置编辑 ai.search.enabled，确认云端传输正文、提问和相关片段后启用。配置未完成前页面会明确提示未启用。详细步骤、索引重建和验证命令见 docs/部署说明.md 智能检索追加节。

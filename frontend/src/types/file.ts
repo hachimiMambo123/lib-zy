@@ -87,6 +87,17 @@ export interface UploadPolicy {
   allowedFileExt: string[]
 }
 
+/** Upload-time recognition suggestions; all fields remain user-editable. */
+export interface ContentRecognition {
+  fileId: number
+  docName: string | null
+  docNo: string | null
+  effectiveDate: string | null
+  suggestedCategoryId: number | null
+  suggestedCategoryName: string | null
+  message: string
+}
+
 /** 文件查询条件：按文档或按版本，至少给一个 */
 export interface FileQuery {
   documentId?: number

@@ -83,6 +83,8 @@ export interface WorkflowTaskDetail {
   fileSize: number | null
   /** 当前登录用户能否处理这条任务（服务端算出来的） */
   canApprove: boolean
+  canAiReview: boolean
+  aiReviewEnabled: boolean
 }
 
 /** 提交审核入参 */
@@ -123,4 +125,10 @@ export interface ApprovalFlow {
   flowName: string | null
   currentNode: string | null
   nodes: ApprovalFlowNode[]
+}
+
+/** 审批辅助分析结果（仅作为参考，不替代审批意见） */
+export interface AiReviewResult {
+  summary: string
+  hints: Array<{ text: string; evidence: string; location: string }>
 }

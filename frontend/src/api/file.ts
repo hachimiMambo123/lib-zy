@@ -1,5 +1,5 @@
-import type { DocFile, FileObject, FileQuery, FileUrl, UploadPolicy } from '@/types/file'
-import { get, upload } from '@/api/request'
+import type { ContentRecognition, DocFile, FileObject, FileQuery, FileUrl, UploadPolicy } from '@/types/file'
+import { get, post, upload } from '@/api/request'
 
 /**
  * 文件服务接口（模块九）。
@@ -20,6 +20,11 @@ export function uploadFile(file: File, onProgress?: (percent: number) => void): 
   const formData = new FormData()
   formData.append('file', file)
   return upload<FileObject>('/files/upload', formData, onProgress)
+}
+
+/** Recognize metadata suggestions from an uploaded file. */
+export function recognizeFileContent(id: number): Promise<ContentRecognition> {
+  return post<ContentRecognition>(`/files/${id}/recognition`)
 }
 
 /** 文件详情：按文件编号查 */

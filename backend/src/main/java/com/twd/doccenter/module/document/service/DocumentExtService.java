@@ -9,7 +9,6 @@ import com.twd.doccenter.module.document.entity.DocDocument;
 import com.twd.doccenter.module.document.entity.DocDocumentExt;
 import com.twd.doccenter.module.document.mapper.DocDocumentExtMapper;
 import com.twd.doccenter.module.document.vo.CategoryFieldVo;
-import com.twd.doccenter.module.document.vo.DocumentAccessVo;
 import com.twd.doccenter.module.document.vo.DocumentExtValueVo;
 import com.twd.doccenter.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -103,8 +102,7 @@ public class DocumentExtService {
     public void saveValues(Long documentId, Map<Long, String> values, LoginUser user,
                            HttpServletRequest httpRequest) {
         DocDocument document = documentService.requireVisibleDocument(documentId, user);
-        documentService.requireAction(document, user, DocumentAccessVo::getCanEditMeta,
-                "没有编辑该文档扩展字段的权限");
+        documentService.requireEditMeta(document, user, "没有编辑该文档扩展字段的权限");
         if (values == null || values.isEmpty()) {
             return;
         }

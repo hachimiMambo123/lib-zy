@@ -17,6 +17,7 @@ import com.twd.doccenter.module.document.service.DocumentService;
 import com.twd.doccenter.module.document.vo.DocumentVersionVo;
 import com.twd.doccenter.module.document.mapper.DocVersionMapper;
 import com.twd.doccenter.module.document.vo.DocumentAccessVo;
+import com.twd.doccenter.config.properties.AiReviewProperties;
 import com.twd.doccenter.module.workflow.dto.WorkflowTaskQuery;
 import com.twd.doccenter.module.workflow.entity.WorkflowApprovalTask;
 import com.twd.doccenter.module.workflow.entity.WorkflowBusinessRecord;
@@ -61,6 +62,7 @@ public class ApprovalQueryService {
     private final DocVersionMapper versionMapper;
     private final DocumentService documentService;
     private final DocumentAccessService documentAccessService;
+    private final AiReviewProperties aiReviewProperties;
 
     /** 审批任务分页查询 */
     public PageResult<WorkflowTaskVo> page(WorkflowTaskQuery query, LoginUser user) {
@@ -78,6 +80,14 @@ public class ApprovalQueryService {
             throw new BizException(ResultCode.NOT_FOUND, "审批任务不存在或无权查看，请刷新后重试");
         }
         detail.setCanApprove(resolveCanApprove(detail, user));
+        boolean demoReviewEligible = Boolean.TRUE.equals(detail.getCanApprove())
+                && detail.getDocumentId() != null
+                && detail.getDocumentId() >= 900001L && detail.getDocumentId() <= 900999L;
+        detail.setCanAiReview(demoReviewEligible);
+        detail.setAiReviewEnabled(demoReviewEligible && aiReviewProperties.isEnabled()
+                && aiReviewProperties.getEndpoint() != null && !aiReviewProperties.getEndpoint().isBlank()
+                && aiReviewProperties.getApiKey() != null && !aiReviewProperties.getApiKey().isBlank()
+                && aiReviewProperties.getModel() != null && !aiReviewProperties.getModel().isBlank());
         return detail;
     }
 

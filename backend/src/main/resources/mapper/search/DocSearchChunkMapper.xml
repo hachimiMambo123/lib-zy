@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.search.mapper.DocSearchChunkMapper">
+  <select id="keyword" resultType="com.twd.doccenter.module.search.entity.DocSearchChunk">
+    SELECT c.* FROM doc_search_chunk c
+    JOIN doc_document d ON d.id=c.document_id AND d.current_version_id=c.version_id AND d.status=3
+    JOIN doc_version v ON v.id=c.version_id AND v.status=3 AND v.is_current=1 AND v.file_upload_status=2
+    WHERE
+    <choose><when test="ids != null and !ids.isEmpty()">
+      c.document_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </when><otherwise>1=0</otherwise></choose>
+    AND MATCH(c.chunk_text) AGAINST(#{question} IN NATURAL LANGUAGE MODE) &gt; 0
+    ORDER BY MATCH(c.chunk_text) AGAINST(#{question} IN NATURAL LANGUAGE MODE) DESC, c.id LIMIT 30
+  </select>
+</mapper>

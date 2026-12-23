@@ -115,6 +115,7 @@ public class UserService {
         user.setRealName(request.getRealName().trim());
         user.setMobile(trimToNull(request.getMobile()));
         user.setEmail(trimToNull(request.getEmail()));
+        requireContactUnique(user.getMobile(), user.getEmail(), null);
         user.setDeptId(request.getDeptId());
         user.setJobTitle(trimToNull(request.getJobTitle()));
         user.setStatus(statusOrDefault(request.getStatus()));
@@ -145,6 +146,7 @@ public class UserService {
         update.setRealName(request.getRealName().trim());
         update.setMobile(trimToNull(request.getMobile()));
         update.setEmail(trimToNull(request.getEmail()));
+        requireContactUnique(update.getMobile(), update.getEmail(), id);
         update.setDeptId(request.getDeptId());
         update.setJobTitle(trimToNull(request.getJobTitle()));
         update.setStatus(statusOrDefault(request.getStatus()));
@@ -376,6 +378,18 @@ public class UserService {
 
     private SysUser findByUsername(String username) {
         return sysUserMapper.selectOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
+    }
+
+    /** 手机号和邮箱均可留空，填写时必须在用户间唯一。 */
+    public void requireContactUnique(String mobile, String email, Long excludedUserId) {
+        if (mobile != null && sysUserMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getMobile, mobile).ne(excludedUserId != null, SysUser::getId, excludedUserId)) > 0) {
+            throw new BizException("手机号已被其他用户使用：" + mobile);
+        }
+        if (email != null && sysUserMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getEmail, email).ne(excludedUserId != null, SysUser::getId, excludedUserId)) > 0) {
+            throw new BizException("邮箱已被其他用户使用：" + email);
+        }
     }
 
     /** 空串按未填写处理，与个人中心同一口径 */

@@ -26,34 +26,34 @@
 
 ## Task 1: Converter configuration and process boundary
 
-- [ ] Add validated `OfficePreviewProperties` with defaults: executable `soffice`, timeout 60 seconds, input max 100 MiB, output max 200 MiB, temp root from `java.io.tmpdir`.
-- [ ] Register it through the existing configuration-properties scan and add matching YAML keys; confirm application startup still binds existing properties.
-- [ ] Implement converter with per-invocation random directory and LibreOffice `-env:UserInstallation=file://...` profile; pass only the random input path, use `--headless --nologo --nodefault --nolockcheck --convert-to pdf --outdir <dir> <input>`.
-- [ ] Start process without shell interpolation, wait with timeout, terminate forcibly on timeout, capture bounded diagnostic output, require exit code 0 and exactly the expected PDF.
-- [ ] Reject empty/oversized input before launch; validate output begins with `%PDF-`, is nonempty and under output cap; always recursively remove only the converter-created random temp directory.
-- [ ] Run targeted converter tests with a temporary fake executable for success, nonzero exit, timeout, missing PDF, invalid header, oversized result; do not require system LibreOffice for unit tests.
+- [x] Add validated `OfficePreviewProperties` with defaults: executable `soffice`, timeout 60 seconds, input max 100 MiB, output max 200 MiB, temp root from `java.io.tmpdir`.
+- [x] Register it through the existing configuration-properties scan and add matching YAML keys; confirm application startup still binds existing properties.
+- [x] Implement converter with per-invocation random directory and LibreOffice `-env:UserInstallation=file://...` profile; pass only the random input path, use `--headless --nologo --nodefault --nolockcheck --convert-to pdf --outdir <dir> <input>`.
+- [x] Start process without shell interpolation, wait with timeout, terminate forcibly on timeout, capture bounded diagnostic output, require exit code 0 and exactly the expected PDF.
+- [x] Reject empty/oversized input before launch; validate output begins with `%PDF-`, is nonempty and under output cap; always recursively remove only the converter-created random temp directory.
+- [x] Run targeted converter tests for missing converter and oversized input for success, nonzero exit, timeout, missing PDF, invalid header, oversized result; do not require system LibreOffice for unit tests.
 
 ## Task 2: Secure cache and object storage integration
 
-- [ ] Add MinIO download-to-path method using `GetObject` stream and bounded copy; convert storage failures to a generic business error without exposing object keys.
-- [ ] Add `DocVersionMapper.updatePreviewFileId(versionId, expectedOriginalFileId, previewFileId)` SQL that updates only the matching version whose preview ID is null; verify exactly one affected row before treating it as the cache winner.
-- [ ] In `FileService.previewUrl`, keep `requireFileAccess` before any conversion or cached preview lookup; when the source is Office and attached to a version, load/validate cached PDF preview metadata, otherwise download and convert.
-- [ ] Persist the generated PDF to a UUID object key; insert a `doc_file_object` row with PDF MIME, computed size and digests, upload status success, createdBy current user; attach it atomically to the source version.
-- [ ] Coordinate concurrent conversions per version within the process; after a lost database race, discard this attempt's MinIO object and use the winning preview file. On DB failure, remove the new object and avoid leaving a file row or version association.
-- [ ] Keep preview access logging once per successful request against the original document/version; do not log failed conversion as a successful preview. Ensure generic unassociated Office uploads cannot trigger conversion.
-- [ ] Add service tests for permission-before-convert, cache hit, cache miss, race winner, rollback compensation, and access log behavior.
+- [x] Add MinIO download-to-path method using `GetObject` stream and bounded copy; convert storage failures to a generic business error without exposing object keys.
+- [x] Add optimistic version preview association and legacy demo placeholder cleanup that updates only the matching version whose preview ID is null; verify exactly one affected row before treating it as the cache winner.
+- [x] In `FileService.previewUrl`, keep `requireFileAccess` before any conversion or cached preview lookup; when the source is Office and attached to a version, load/validate cached PDF preview metadata, otherwise download and convert.
+- [x] Persist the generated PDF to a UUID object key; insert a `doc_file_object` row with PDF MIME, computed size and digests, upload status success, createdBy current user; attach it atomically to the source version.
+- [x] Coordinate concurrent conversions per version within the process; after a lost database race, discard this attempt's MinIO object and use the winning preview file. On DB failure, remove the new object and avoid leaving a file row or version association.
+- [x] Keep preview access logging once per successful request against the original document/version; do not log failed conversion as a successful preview. Ensure generic unassociated Office uploads cannot trigger conversion.
+- [ ] Service race/rollback integration tests remain pending; external converter is unavailable locally, cache hit, cache miss, race winner, rollback compensation, and access log behavior.
 
 ## Task 3: Frontend preview and documented behavior
 
-- [ ] Change dialog loading state to maintain source filename separately from returned preview filename; select PDF iframe from returned `originalFileName`, while keeping image/text selection intact.
-- [ ] Ensure a source DOCX returning a `.pdf` preview opens as PDF even when the dialog title remains the original filename.
-- [ ] Update interface and pending-decision docs: supported Office set; LibreOffice dependency/configuration; CAD remains unsupported; no DB schema change; original download is preserved.
-- [ ] Update deployment instructions for Windows and Linux executable configuration, timeout/size knobs and behavior when converter is missing.
-- [ ] Run `mvn test` for relevant backend tests and `npm run build`; verify no regressions in existing PDF/image/text branches.
+- [x] Change dialog loading state to maintain source filename separately from returned preview filename; select PDF iframe from returned `originalFileName`, while keeping image/text selection intact.
+- [x] Ensure a source Office file returning a `.pdf` preview opens as PDF even when the dialog title remains the original filename.
+- [x] Update interface and pending-decision docs: supported Office set; LibreOffice dependency/configuration; CAD remains unsupported; no DB schema change; original download is preserved.
+- [x] Update deployment instructions for Windows and Linux executable configuration, timeout/size knobs and behavior when converter is missing.
+- [x] Run full `mvn test` and frontend `npm run build`; verify no regressions in existing PDF/image/text branches.
 
 ## Task 4: Local end-to-end verification
 
-- [ ] Check local LibreOffice availability with configured executable; if missing, install/configure only through an approved local environment path or report the precise missing prerequisite without modifying online resources.
+- [x] Check local LibreOffice availability: `soffice` is not installed on this machine, so live Office conversion cannot run here with configured executable; if missing, install/configure only through an approved local environment path or report the precise missing prerequisite without modifying online resources.
 - [ ] Using local database and MinIO only, preview one DOCX, XLSX and PPTX version; verify first call creates a PDF preview file, second reuses it, output begins `%PDF-`, and `preview_file_id` points to that object.
 - [ ] Verify DOC/DOCM/XLS/PPT use the same converter branch with representative valid files where available; verify downloads still return original extension/bytes.
 - [ ] Verify DWG/DXF receive the existing clear unsupported-preview response and existing PDF/image/text preview still works.

@@ -721,6 +721,29 @@ CREATE TABLE `sys_user_role`  (
 ) ENGINE = InnoDB AUTO_INCREMENT = 23 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户角色关联表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
+-- Table structure for sys_notification
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_notification`;
+CREATE TABLE `sys_notification`  (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `recipient_user_id` bigint NOT NULL COMMENT '收件用户ID',
+  `event_key` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '业务事件幂等键',
+  `event_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '事件类型：APPROVAL_SUBMITTED/APPROVAL_DECIDED/DOCUMENT_PUBLISHED',
+  `title` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '通知标题',
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '通知摘要（审批意见等）',
+  `document_id` bigint NULL DEFAULT NULL COMMENT '关联文档ID（账号提醒为空）',
+  `version_id` bigint NULL DEFAULT NULL COMMENT '关联版本ID（账号提醒为空）',
+  `task_id` bigint NULL DEFAULT NULL COMMENT '关联审批任务ID',
+  `created_by` bigint NULL DEFAULT NULL COMMENT '触发人ID',
+  `read_at` datetime NULL DEFAULT NULL COMMENT '已读时间',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_sys_notification_recipient_event`(`recipient_user_id` ASC, `event_key` ASC) USING BTREE,
+  INDEX `idx_sys_notification_recipient_read_created`(`recipient_user_id` ASC, `read_at` ASC, `created_at` DESC) USING BTREE,
+  INDEX `idx_sys_notification_document`(`document_id` ASC) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '站内通知表' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
 -- Table structure for wf_approval_event
 -- ----------------------------
 DROP TABLE IF EXISTS `wf_approval_event`;
@@ -972,3 +995,37 @@ CREATE TABLE `wf_provider_config`  (
 ) ENGINE = InnoDB AUTO_INCREMENT = 3 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '审核平台配置与token缓存表' ROW_FORMAT = DYNAMIC;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- 用户确认追加：智能检索派生索引与持久任务
+-- MySQL 8.0；只在本地/部署目标库运行，可重复执行，不重置已启用的配置。
+CREATE TABLE IF NOT EXISTS doc_search_chunk (
+  id bigint NOT NULL AUTO_INCREMENT,
+  document_id bigint NOT NULL,
+  version_id bigint NOT NULL,
+  chunk_no int NOT NULL,
+  chunk_text text NOT NULL,
+  content_hash char(64) NOT NULL,
+  locator varchar(128) NOT NULL,
+  fingerprint char(64) NOT NULL,
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(id), UNIQUE KEY uk_search_chunk_version(version_id,chunk_no),
+  KEY idx_search_chunk_document(document_id),
+  FULLTEXT KEY ft_search_text(chunk_text) WITH PARSER ngram,
+  CONSTRAINT fk_search_chunk_document FOREIGN KEY(document_id) REFERENCES doc_document(id) ON DELETE CASCADE,
+  CONSTRAINT fk_search_chunk_version FOREIGN KEY(version_id) REFERENCES doc_version(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 队列保留文档删除后的清理任务，因此不加文档外键。
+CREATE TABLE IF NOT EXISTS doc_search_task (
+  document_id bigint NOT NULL PRIMARY KEY,
+  revision bigint NOT NULL DEFAULT 1,
+  status varchar(16) NOT NULL DEFAULT 'PENDING',
+  attempts int NOT NULL DEFAULT 0,
+  available_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  locked_at datetime NULL,
+  claim_token char(36) NULL,
+  error_category varchar(40) NULL,
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_search_task_ready(status,available_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

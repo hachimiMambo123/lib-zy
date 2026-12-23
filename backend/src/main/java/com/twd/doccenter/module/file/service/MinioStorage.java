@@ -2,6 +2,7 @@ package com.twd.doccenter.module.file.service;
 
 import com.twd.doccenter.common.exception.BizException;
 import com.twd.doccenter.config.properties.MinioProperties;
+import io.minio.GetObjectArgs;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -44,6 +46,28 @@ public class MinioStorage {
     /** 预签名链接有效期（分钟） */
     public int presignExpireMinutes() {
         return minioProperties.getPresignExpireMinutes();
+    }
+
+    /** 将对象流式写入临时文件，并在超过上限时中止读取。 */
+    public long downloadToFile(String bucket, String objectKey, Path target, long maxBytes) {
+        try (InputStream input = minioClient.getObject(GetObjectArgs.builder()
+                .bucket(bucket).object(objectKey).build());
+             var output = Files.newOutputStream(target)) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) throw new BizException("Office 文件超过预览大小限制，请下载后查看");
+                output.write(buffer, 0, read);
+            }
+            return total;
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("读取对象存储文件失败 objectKey={} 原因={}", objectKey, ex.toString());
+            throw new BizException("读取 Office 文件失败，请稍后重试");
+        }
     }
 
     /** 上传本地临时文件到对象存储 */

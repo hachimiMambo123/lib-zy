@@ -25,6 +25,7 @@ const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000
  */
 export interface RequestOptions {
   silent?: boolean
+  timeout?: number
 }
 
 /**
@@ -166,10 +167,8 @@ export function upload<T>(url: string, data: FormData, onProgress?: (percent: nu
 
 function redirectToLogin(): void {
   clearToken()
-  const { pathname, search, hash } = window.location
-  if (pathname === '/login') {
+  if (window.location.pathname === '/login') {
     return
   }
-  const redirect = encodeURIComponent(`${pathname}${search}${hash}`)
-  window.location.href = `/login?redirect=${redirect}`
+  window.location.href = '/login'
 }

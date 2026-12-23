@@ -58,7 +58,7 @@ export interface UserPayload {
   remark?: string
 }
 
-/** 批量导入结果：整批校验通过才写入，因此成功数与失败数只有一个是非零 */
+/** 批量导入结果：合格行写入，问题行跳过并返回逐行原因 */
 export interface UserImportResult {
   totalRows: number
   successCount: number
@@ -78,6 +78,7 @@ export interface DeptNode {
   leaderName: string | null
   sortNo: number
   status: number
+  userCount: number
   children?: DeptNode[]
 }
 

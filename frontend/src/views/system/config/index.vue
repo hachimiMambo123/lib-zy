@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { createConfig, deleteConfig, getConfig, pageConfigs, updateConfig } from '@/api/system'
 import { STATUS_OPTIONS, VALUE_TYPE_OPTIONS, ValueType, statusLabel, valueTypeLabel } from '@/constants/system'
 import FilterLayout from '@/components/FilterLayout.vue'
+import { setSearchActivation } from '@/api/search'
 import type { ConfigRow } from '@/types/system'
 
 /**
@@ -72,6 +73,7 @@ const drawerVisible = ref(false)
 const drawerTitle = ref('新增配置')
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
+const searchSetting = ref(false)
 const formRef = ref<FormInstance>()
 
 const form = reactive({
@@ -127,6 +129,7 @@ const rules: FormRules = {
 }
 
 function openCreate(): void {
+  searchSetting.value = false
   editingId.value = null
   drawerTitle.value = '新增配置'
   form.configKey = ''
@@ -140,6 +143,7 @@ function openCreate(): void {
 }
 
 async function openEdit(row: ConfigRow): Promise<void> {
+  searchSetting.value = row.configKey.toLowerCase() === 'ai.search.enabled'
   editingId.value = row.id
   drawerTitle.value = '编辑配置'
   drawerVisible.value = true
@@ -176,7 +180,18 @@ async function handleSubmit(): Promise<void> {
 
   submitting.value = true
   try {
-    if (editingId.value === null) {
+    if (searchSetting.value) {
+      const enabled = payload.configValue.toLowerCase() === 'true'
+      if (enabled) {
+        const confirmed = await ElMessageBox.confirm(
+          '启用后，用户有权访问的当前已发布文档正文将发送至配置的云端向量模型；提问与相关正文片段将发送至配置的云端问答模型。系统不保存问答历史。是否确认该数据范围并启用？',
+          '确认云端数据范围', { type: 'warning', confirmButtonText: '确认并启用', cancelButtonText: '取消' },
+        ).catch(() => false)
+        if (!confirmed) return
+      }
+      await setSearchActivation(enabled, enabled)
+      ElMessage.success(enabled ? '智能检索已启用' : '智能检索已关闭')
+    } else if (editingId.value === null) {
       await createConfig(payload)
       ElMessage.success('新增成功')
     } else {
@@ -249,7 +264,7 @@ async function handleDelete(row: ConfigRow): Promise<void> {
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
             <el-button v-permission="'system:config:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-permission="'system:config:delete'" link type="danger" @click="handleDelete(row)">
+            <el-button v-if="row.configKey.toLowerCase() !== 'ai.search.enabled'" v-permission="'system:config:delete'" link type="danger" @click="handleDelete(row)">
               删除
             </el-button>
           </template>
@@ -271,24 +286,24 @@ async function handleDelete(row: ConfigRow): Promise<void> {
     <el-drawer v-model="drawerVisible" :title="drawerTitle" size="520px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="88px">
         <el-form-item label="配置键" prop="configKey">
-          <el-input v-model="form.configKey" maxlength="128" placeholder="doc.maxUploadSizeMb" />
+          <el-input v-model="form.configKey" :disabled="searchSetting" maxlength="128" placeholder="doc.maxUploadSizeMb" />
         </el-form-item>
         <el-form-item label="配置名称" prop="configName">
-          <el-input v-model="form.configName" maxlength="128" />
+          <el-input v-model="form.configName" :disabled="searchSetting" maxlength="128" />
         </el-form-item>
         <el-form-item label="值类型">
-          <el-select v-model="form.valueType" class="full-width">
+          <el-select v-model="form.valueType" :disabled="searchSetting" class="full-width">
             <el-option v-for="item in VALUE_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
+          <el-switch v-model="form.status" :disabled="searchSetting" :active-value="1" :inactive-value="0" />
         </el-form-item>
         <el-form-item label="配置值" prop="configValue">
           <el-input v-model="form.configValue" type="textarea" :rows="4" />
         </el-form-item>
         <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="3" maxlength="500" show-word-limit />
+          <el-input v-model="form.remark" :disabled="searchSetting" type="textarea" :rows="3" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>

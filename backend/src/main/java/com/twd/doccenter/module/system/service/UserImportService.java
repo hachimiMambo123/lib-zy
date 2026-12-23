@@ -24,6 +24,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import net.sourceforge.pinyin4j.PinyinHelper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,12 +49,12 @@ import java.util.regex.Pattern;
  *
  * <p>约定与行为：
  * <ul>
- *   <li><b>模板列</b>：首行是表头，按名称识别列、顺序不限。必填「登录账号」「真实姓名」，
- *       可选「手机号」「邮箱」「部门」「岗位/职务」「角色」「备注」——与「新增用户」表单一致；</li>
+ *   <li><b>模板列</b>：首行是表头，按名称识别列、顺序不限。必填「真实姓名」（也可写作「姓名」），
+ *       可选「登录账号」「手机号」「邮箱」「部门」「岗位/职务」「角色」「备注」——与「新增用户」表单一致；
+ *       未填写登录账号时按真实姓名自动生成拼音账号；</li>
  *   <li><b>部门列与角色列填名称</b>：部门填部门名称（唯一才认，重名要报错而不是随便挑一个），
  *       角色填角色名称或编码，多个用逗号、顿号或斜杠分隔；</li>
- *   <li><b>整批校验、整批写入</b>：任何一行不合格就整批不导入，并把每一行的原因列出来。
- *       一半成功一半失败时，管理员既不敢重跑也难以人工比对缺了谁；</li>
+ *   <li><b>逐行校验、逐行写入</b>：合格行自动导入，有问题的行跳过，并把行号与原因列出来；</li>
  *   <li><b>密码统一用默认密码</b>：管理员导入后通知用户登录，用户自行到个人中心修改。</li>
  * </ul>
  *
@@ -99,7 +100,7 @@ public class UserImportService {
      * 解析并导入用户表格。
      *
      * <p>文件读取、逐行校验、写库都在一次调用内完成；写库部分在事务里，
-     * 中途异常会整批回滚（校验已经把所有已知问题挡在前面，这里是兜底）。
+     * 中途发生数据库异常时整批回滚，表格数据问题按行跳过。
      */
     @Transactional
     public UserImportResultVo importUsers(MultipartFile file, LoginUser operator, HttpServletRequest httpRequest) {
@@ -153,7 +154,7 @@ public class UserImportService {
         return rows;
     }
 
-    /** 表头映射：必须包含登录账号与真实姓名两列，其余列按名称可选 */
+    /** 表头映射：必须包含姓名列，登录账号及其它列按名称可选 */
     private Map<String, Integer> resolveColumns(Row headerRow) {
         Map<String, Integer> indexes = new LinkedHashMap<>();
         for (int cellIndex = headerRow.getFirstCellNum(); cellIndex < headerRow.getLastCellNum(); cellIndex++) {
@@ -167,25 +168,23 @@ public class UserImportService {
             }
             indexes.put(normalized, cellIndex);
         }
-        if (!indexes.containsKey(COL_USERNAME) || !indexes.containsKey(COL_REAL_NAME)) {
-            throw new BizException("表头至少需要包含「" + COL_USERNAME + "」与「" + COL_REAL_NAME + "」两列");
-        }
-        List<String> supportedColumns = List.of(COL_USERNAME, COL_REAL_NAME, COL_MOBILE, COL_EMAIL, COL_DEPT,
-                COL_JOB_TITLE, COL_ROLES, COL_REMARK);
-        for (String header : indexes.keySet()) {
-            if (!supportedColumns.contains(header)) {
-                throw new BizException("表头存在无法识别的列：" + header
-                        + "（可用列：" + String.join("、", supportedColumns) + "）");
+        // 常见资料表头都能直接识别；其它列忽略，避免因附加资料列阻断导入。
+        Map<String, String> aliases = Map.of("姓名", COL_REAL_NAME, "名字", COL_REAL_NAME,
+                "部门名称", COL_DEPT, "岗位", COL_JOB_TITLE, "职务", COL_JOB_TITLE,
+                "登录名", COL_USERNAME, "账号", COL_USERNAME, "工号", COL_USERNAME);
+        for (String alias : aliases.keySet()) {
+            if (indexes.containsKey(alias) && !indexes.containsKey(aliases.get(alias))) {
+                indexes.put(aliases.get(alias), indexes.remove(alias));
             }
+        }
+        if (!indexes.containsKey(COL_REAL_NAME)) {
+            throw new BizException("表头至少需要包含「" + COL_REAL_NAME + "」（也可写作「姓名」）列");
         }
         return indexes;
     }
 
     /**
-     * 逐行校验后整批写入。
-     *
-     * <p>校验与写入分两段：先跑完全部校验，确认没有错误行才写库。
-     * 这样"有错就整批不导入"的语义不需要靠回滚实现，返回给管理员的错误清单也是完整的。
+     * 逐行校验后写入合格行。
      */
     private UserImportResultVo validateAndImport(List<Map<String, String>> rows, LoginUser operator,
                                                  HttpServletRequest httpRequest) {
@@ -197,30 +196,24 @@ public class UserImportService {
         Set<String> ambiguousDeptNames = index.ambiguousDeptNames();
         Map<String, SysRole> rolesByKey = index.rolesByKey();
         Set<String> ambiguousRoleNames = index.ambiguousRoleNames();
-        Set<String> existingUsernames = existingUsernames(rows);
+        Set<String> existingUsernames = existingUsernames();
+        Set<String> existingMobiles = existingContacts(true);
+        Set<String> existingEmails = existingContacts(false);
 
         UserImportResultVo result = new UserImportResultVo();
         result.setTotalRows(rows.size());
 
         List<ImportRow> pending = new ArrayList<>();
         Set<String> usernamesInFile = new LinkedHashSet<>();
+        Set<String> mobilesInFile = new LinkedHashSet<>();
+        Set<String> emailsInFile = new LinkedHashSet<>();
 
         for (int i = 0; i < rows.size(); i++) {
             int rowNum = FIRST_DATA_ROW_NUM + i;
             Map<String, String> row = rows.get(i);
             List<String> rowErrors = new ArrayList<>();
 
-            String username = row.getOrDefault(COL_USERNAME, "").trim();
             String realName = row.getOrDefault(COL_REAL_NAME, "").trim();
-            if (username.isEmpty()) {
-                rowErrors.add("缺少登录账号");
-            } else if (!USERNAME_PATTERN.matcher(username).matches()) {
-                rowErrors.add("登录账号只能包含字母、数字、下划线、点和中划线，长度 2-64 个字符");
-            } else if (existingUsernames.contains(username)) {
-                rowErrors.add("登录账号已存在：" + username);
-            } else if (!usernamesInFile.add(username)) {
-                rowErrors.add("表格内登录账号重复：" + username);
-            }
             if (realName.isEmpty()) {
                 rowErrors.add("缺少真实姓名");
             } else if (realName.length() > 64) {
@@ -230,10 +223,14 @@ public class UserImportService {
             String mobile = row.getOrDefault(COL_MOBILE, "").trim();
             if (!mobile.isEmpty() && !MOBILE_PATTERN.matcher(mobile).matches()) {
                 rowErrors.add("手机号格式不正确：" + mobile);
+            } else if (!mobile.isEmpty() && (existingMobiles.contains(mobile) || mobilesInFile.contains(mobile))) {
+                rowErrors.add("手机号已被其他用户使用或在表格内重复：" + mobile);
             }
             String email = row.getOrDefault(COL_EMAIL, "").trim();
             if (!email.isEmpty() && !EMAIL_PATTERN.matcher(email).matches()) {
                 rowErrors.add("邮箱格式不正确：" + email);
+            } else if (!email.isEmpty() && (existingEmails.contains(email.toLowerCase()) || emailsInFile.contains(email.toLowerCase()))) {
+                rowErrors.add("邮箱已被其他用户使用或在表格内重复：" + email);
             }
 
             SysDept dept = null;
@@ -272,6 +269,18 @@ public class UserImportService {
                 }
             }
 
+            String username = row.getOrDefault(COL_USERNAME, "").trim();
+            if (username.isEmpty() && !realName.isEmpty()) {
+                username = pinyinUsername(realName, existingUsernames, usernamesInFile);
+            }
+            if (!username.isEmpty() && !USERNAME_PATTERN.matcher(username).matches()) {
+                rowErrors.add("登录账号只能包含字母、数字、下划线、点和中划线，长度 2-64 个字符");
+            } else if (!username.isEmpty() && existingUsernames.contains(username)) {
+                rowErrors.add("登录账号已存在：" + username);
+            } else if (!username.isEmpty() && !usernamesInFile.add(username)) {
+                rowErrors.add("表格内登录账号重复：" + username);
+            }
+
             if (!rowErrors.isEmpty()) {
                 for (String error : rowErrors) {
                     result.getErrors().add(new UserImportResultVo.RowError(rowNum, error));
@@ -280,14 +289,8 @@ public class UserImportService {
             }
             pending.add(new ImportRow(username, realName, mobile, email, dept, row.getOrDefault(COL_JOB_TITLE, "").trim(),
                     roleIds, row.getOrDefault(COL_REMARK, "").trim()));
-        }
-
-        if (!result.getErrors().isEmpty()) {
-            result.markAllFailed();
-            operLogService.recordFailure(OperModule.SYSTEM, BIZ_IMPORT, null,
-                    operatorUserId, operator.getUsername(),
-                    "导入校验未通过，共 " + result.getFailureCount() + " 处问题", httpRequest);
-            return result;
+            if (!mobile.isEmpty()) mobilesInFile.add(mobile);
+            if (!email.isEmpty()) emailsInFile.add(email.toLowerCase());
         }
 
         for (ImportRow row : pending) {
@@ -315,9 +318,15 @@ public class UserImportService {
         }
 
         result.setSuccessCount(pending.size());
-        result.setFailureCount(0);
-        operLogService.recordSuccess(OperModule.SYSTEM, BIZ_IMPORT, null,
-                operatorUserId, operator.getUsername(), httpRequest);
+        result.setFailureCount(result.getTotalRows() - result.getSuccessCount());
+        if (result.getFailureCount() == 0) {
+            operLogService.recordSuccess(OperModule.SYSTEM, BIZ_IMPORT, null,
+                    operatorUserId, operator.getUsername(), httpRequest);
+        } else {
+            operLogService.recordFailure(OperModule.SYSTEM, BIZ_IMPORT, null,
+                    operatorUserId, operator.getUsername(),
+                    "导入完成，成功 " + result.getSuccessCount() + " 条，跳过 " + result.getFailureCount() + " 条", httpRequest);
+        }
         log.info("用户导入成功 行数={} 操作人={}", pending.size(), operator.getUsername());
         return result;
     }
@@ -327,7 +336,7 @@ public class UserImportService {
      *
      * <p>部门与角色都只允许通过名称匹配，而名称在库里并不唯一（只有编码唯一），
      * 因此重名时不能"随便挑一个"：这里把重名的名称单独记下来，
-     * 等到某一行真的引用它时按行报错并提示改用其他方式区分，而不是让整批导入失败。
+     * 等到某一行真的引用它时按行报错并提示改用其他方式区分，。
      */
     private LookupIndex buildLookupIndex() {
         Map<String, SysDept> deptsByName = new HashMap<>();
@@ -351,21 +360,31 @@ public class UserImportService {
     }
 
     /** 库里已有的账号集合：只在导入时查一次，参与"账号重复"校验 */
-    private Set<String> existingUsernames(List<Map<String, String>> rows) {
-        List<String> usernames = rows.stream()
-                .map(row -> row.getOrDefault(COL_USERNAME, "").trim())
-                .filter(username -> !username.isEmpty())
-                .distinct()
-                .toList();
-        if (usernames.isEmpty()) {
-            return Set.of();
-        }
+    private Set<String> existingUsernames() {
         return new LinkedHashSet<>(sysUserMapper.selectList(Wrappers.<SysUser>lambdaQuery()
-                        .select(SysUser::getUsername)
-                        .in(SysUser::getUsername, usernames))
-                .stream()
-                .map(SysUser::getUsername)
-                .toList());
+                        .select(SysUser::getUsername))
+                .stream().map(SysUser::getUsername).filter(Objects::nonNull).toList());
+    }
+
+    private Set<String> existingContacts(boolean mobile) {
+        return new LinkedHashSet<>(sysUserMapper.selectList(Wrappers.<SysUser>lambdaQuery()
+                        .select(mobile ? SysUser::getMobile : SysUser::getEmail))
+                .stream().map(user -> mobile ? user.getMobile() : user.getEmail())
+                .filter(Objects::nonNull).map(value -> mobile ? value : value.toLowerCase()).toList());
+    }
+
+    private String pinyinUsername(String realName, Set<String> existing, Set<String> inFile) {
+        StringBuilder value = new StringBuilder();
+        for (char ch : realName.toCharArray()) {
+            String[] py = PinyinHelper.toHanyuPinyinStringArray(ch);
+            value.append(py == null ? ch : py[0].replace("1", "").replace("2", "").replace("3", "").replace("4", "").replace("5", "").toLowerCase());
+        }
+        String base = value.toString().replaceAll("[^A-Za-z0-9_.-]", "");
+        if (base.length() < 2) base = "user" + base;
+        String candidate = base;
+        int suffix = 2;
+        while (existing.contains(candidate) || inFile.contains(candidate)) candidate = base + suffix++;
+        return candidate;
     }
 
     private List<String> splitTokens(String text) {

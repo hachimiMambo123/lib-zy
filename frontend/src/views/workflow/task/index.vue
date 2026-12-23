@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onActivated, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
 
-import { approveWorkflowTask, getWorkflowTask, pageWorkflowTasks, rejectWorkflowTask } from '@/api/workflow'
+import { aiReviewWorkflowTask, approveWorkflowTask, getWorkflowTask, pageWorkflowTasks, rejectWorkflowTask } from '@/api/workflow'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import FilterLayout from '@/components/FilterLayout.vue'
 import {
@@ -11,7 +12,7 @@ import {
   workflowTaskStatusLabel,
   workflowTaskStatusTagType,
 } from '@/constants/workflow'
-import type { WorkflowTaskDetail, WorkflowTaskRow } from '@/types/workflow'
+import type { AiReviewResult, WorkflowTaskDetail, WorkflowTaskRow } from '@/types/workflow'
 
 /**
  * 审批任务（需求 M07-001 ~ M07-004）。
@@ -31,6 +32,8 @@ import type { WorkflowTaskDetail, WorkflowTaskRow } from '@/types/workflow'
 defineOptions({ name: 'WorkflowTaskIndex' })
 
 const loading = ref(false)
+const route = useRoute()
+const router = useRouter()
 const tableData = ref<WorkflowTaskRow[]>([])
 const total = ref(0)
 const query = reactive({
@@ -49,6 +52,9 @@ const detailLoading = ref(false)
 const submitting = ref(false)
 const detail = ref<WorkflowTaskDetail | null>(null)
 const opinion = ref('')
+const aiReviewLoading = ref(false)
+const aiReviewResult = ref<AiReviewResult | null>(null)
+const aiReviewError = ref('')
 
 const previewVisible = ref(false)
 const previewFileId = ref<number | null>(null)
@@ -57,7 +63,17 @@ const previewFileName = ref('')
 /** 弹窗标题里的业务标题（打开时先用列表行数据，详情回来后以详情为准） */
 const detailTitle = computed(() => detail.value?.businessTitle ?? '')
 
-onMounted(loadTasks)
+onActivated(loadTasks)
+
+watch(() => route.query.taskId, (rawId) => {
+  if (route.path !== '/workflow/tasks') return
+  const taskId = Number(rawId)
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) return
+  void openDetail({ id: taskId })
+  const query = { ...route.query }
+  delete query.taskId
+  void router.replace({ path: route.path, query })
+}, { immediate: true })
 
 async function loadTasks(): Promise<void> {
   loading.value = true
@@ -108,11 +124,13 @@ function handleReset(): void {
 
 /* ------------------------------ 详情与处理 ------------------------------ */
 
-async function openDetail(row: WorkflowTaskRow): Promise<void> {
+async function openDetail(row: Pick<WorkflowTaskRow, 'id'>): Promise<void> {
   detailVisible.value = true
   detailLoading.value = true
   detail.value = null
   opinion.value = ''
+  aiReviewResult.value = null
+  aiReviewError.value = ''
   try {
     detail.value = await getWorkflowTask(row.id)
     opinion.value = detail.value.commentText ?? ''
@@ -158,6 +176,20 @@ async function handleReject(): Promise<void> {
     // 提示由 axios 拦截器统一处理
   } finally {
     submitting.value = false
+  }
+}
+
+async function handleAiReview(): Promise<void> {
+  if (!detail.value?.canAiReview || !detail.value.aiReviewEnabled || aiReviewLoading.value) return
+  aiReviewLoading.value = true
+  aiReviewResult.value = null
+  aiReviewError.value = ''
+  try {
+    aiReviewResult.value = await aiReviewWorkflowTask(detail.value.id)
+  } catch (error) {
+    aiReviewError.value = error instanceof Error ? error.message : '生成审核辅助失败，请稍后重试'
+  } finally {
+    aiReviewLoading.value = false
   }
 }
 
@@ -331,6 +363,33 @@ function formatFileSize(size: number | null): string {
           </div>
           <el-empty v-else description="该版本还没有文件" :image-size="60" />
 
+          <template v-if="detail.canAiReview">
+            <el-divider content-position="left">审批辅助</el-divider>
+            <el-button type="primary" :disabled="!detail.aiReviewEnabled" :loading="aiReviewLoading" @click="handleAiReview">
+              生成审核辅助
+            </el-button>
+            <el-alert
+              v-if="!detail.aiReviewEnabled"
+              class="ai-review-error"
+              type="info"
+              :closable="false"
+              title="当前环境尚未启用或配置审批辅助服务；启用后可分析演示文档。"
+            />
+            <el-alert v-if="aiReviewError" class="ai-review-error" type="error" :closable="false" :title="aiReviewError" />
+            <div v-if="aiReviewResult" class="ai-review-result">
+              <div class="ai-review-result__title">摘要</div>
+              <p>{{ aiReviewResult.summary }}</p>
+              <div class="ai-review-result__title">核查提示</div>
+              <el-empty v-if="!aiReviewResult.hints.length" description="暂无有原文依据的核查提示" :image-size="48" />
+              <div v-for="(hint, index) in aiReviewResult.hints" :key="`${hint.location}-${index}`" class="ai-review-hint">
+                <div>{{ hint.text }}</div>
+                <blockquote>“{{ hint.evidence }}”</blockquote>
+                <small>来源：{{ hint.location }}</small>
+              </div>
+              <el-text type="info" size="small">内容由模型生成，仅供参考，请结合原文独立判断。</el-text>
+            </div>
+          </template>
+
           <el-divider content-position="left">审核操作</el-divider>
           <div class="opinion">
             <div class="opinion__label">审核意见</div>
@@ -415,6 +474,39 @@ function formatFileSize(size: number | null): string {
   margin-top: 2px;
   color: #909399;
   font-size: 12px;
+}
+
+.ai-review-error,
+.ai-review-result {
+  margin-top: 12px;
+}
+
+.ai-review-result {
+  padding: 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+
+.ai-review-result__title {
+  margin: 8px 0;
+  font-weight: 600;
+}
+
+.ai-review-hint {
+  margin: 10px 0;
+  padding: 10px;
+  background: #f7f8fa;
+  border-radius: 4px;
+}
+
+.ai-review-hint blockquote {
+  margin: 6px 0;
+  color: #606266;
+}
+
+.ai-review-hint small {
+  color: #909399;
 }
 
 .opinion__label {

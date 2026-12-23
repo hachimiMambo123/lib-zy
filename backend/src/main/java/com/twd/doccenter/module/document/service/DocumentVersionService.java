@@ -18,6 +18,7 @@ import com.twd.doccenter.module.document.mapper.DocCategoryMapper;
 import com.twd.doccenter.module.document.mapper.DocDocumentMapper;
 import com.twd.doccenter.module.document.mapper.DocVersionMapper;
 import com.twd.doccenter.module.document.vo.DocumentAccessVo;
+import com.twd.doccenter.module.notification.service.NotificationService;
 import com.twd.doccenter.module.document.vo.DocumentVersionVo;
 import com.twd.doccenter.module.file.entity.DocFileObject;
 import com.twd.doccenter.module.file.mapper.DocFileObjectMapper;
@@ -71,6 +72,34 @@ public class DocumentVersionService {
     private final VersionRuleService versionRuleService;
     private final DocChangeLogService docChangeLogService;
     private final OperLogService operLogService;
+    private final NotificationService notificationService;
+    private final com.twd.doccenter.module.search.service.SearchQueueService searchQueue;
+
+    /** 获取版本已关联的预览件 ID。 */
+    public Long previewFileId(Long versionId) {
+        DocVersion version = versionMapper.selectById(versionId);
+        return version == null ? null : version.getPreviewFileId();
+    }
+
+    /** 清除历史演示数据中误将原件 ID 写入预览件字段的值。 */
+    @Transactional
+    public boolean clearPreviewFile(Long versionId, Long expectedPreviewFileId) {
+        return versionMapper.update(null, Wrappers.<DocVersion>lambdaUpdate()
+                .eq(DocVersion::getId, versionId)
+                .eq(DocVersion::getPreviewFileId, expectedPreviewFileId)
+                .set(DocVersion::getPreviewFileId, null)) == 1;
+    }
+
+    /** 仅在预览件尚未关联时绑定，避免并发预览互相覆盖。 */
+    @Transactional
+    public boolean attachPreviewFile(Long versionId, Long expectedSourceFileId, Long previewFileId, Long operatorId) {
+        return versionMapper.update(null, Wrappers.<DocVersion>lambdaUpdate()
+                .eq(DocVersion::getId, versionId)
+                .eq(DocVersion::getFileId, expectedSourceFileId)
+                .isNull(DocVersion::getPreviewFileId)
+                .set(DocVersion::getPreviewFileId, previewFileId)
+                .set(DocVersion::getUpdatedBy, operatorId)) == 1;
+    }
 
     /** 版本列表（含文件信息，当前版本排最前） */
     public List<DocumentVersionVo> listVersions(Long documentId, LoginUser user) {
@@ -147,6 +176,7 @@ public class DocumentVersionService {
         requirePublishable(document, version, (message) -> fail(BIZ_PUBLISH, versionId, user, message, httpRequest));
         applyPublishState(document, version, user,
                 (message) -> fail(BIZ_PUBLISH, documentId, user, message, httpRequest));
+        notificationService.documentPublished(document, version, user);
 
         docChangeLogService.record(documentId, versionId, ChangeType.PUBLISH,
                 "{\"versionNo\":\"" + version.getVersionNo() + "\"}",
@@ -180,6 +210,7 @@ public class DocumentVersionService {
         applyPublishState(document, version, approver, message -> {
             throw new BizException(message);
         });
+        notificationService.documentPublished(document, version, approver);
     }
 
     /**
@@ -239,7 +270,9 @@ public class DocumentVersionService {
         documentUpdate.setVersion(document.getVersion());
         if (documentMapper.updateById(documentUpdate) != 1) {
             onError.accept("该文档已被他人修改，请刷新后重试");
+            return;
         }
+        searchQueue.enqueue(document.getId());
     }
 
     /**

@@ -31,4 +31,16 @@
         HAVING COUNT(*) &gt; 0
     </select>
 
+    <resultMap id="deptUserCountMap" type="com.twd.doccenter.module.system.vo.DeptUserCountVo">
+        <id property="deptId" column="dept_id" />
+        <result property="userCount" column="user_count" />
+    </resultMap>
+
+    <select id="selectUserCountsByDept" resultMap="deptUserCountMap">
+        SELECT dept_id, COUNT(*) AS user_count
+        FROM sys_user
+        WHERE dept_id IS NOT NULL
+        GROUP BY dept_id
+    </select>
+
 </mapper>

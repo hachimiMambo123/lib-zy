@@ -1,5 +1,6 @@
 package com.twd.doccenter.module.auth.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.twd.doccenter.common.exception.BizException;
 import com.twd.doccenter.module.audit.service.OperLogService;
 import com.twd.doccenter.module.auth.dto.ChangePasswordRequest;
@@ -61,6 +62,14 @@ public class ProfileService {
         update.setRealName(request.getRealName().trim());
         update.setMobile(trimToNull(request.getMobile()));
         update.setEmail(trimToNull(request.getEmail()));
+        if (update.getMobile() != null && sysUserMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getMobile, update.getMobile()).ne(SysUser::getId, user.getId())) > 0) {
+            throw new BizException("手机号已被其他用户使用：" + update.getMobile());
+        }
+        if (update.getEmail() != null && sysUserMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getEmail, update.getEmail()).ne(SysUser::getId, user.getId())) > 0) {
+            throw new BizException("邮箱已被其他用户使用：" + update.getEmail());
+        }
         update.setJobTitle(trimToNull(request.getJobTitle()));
         int affectedRows = sysUserMapper.updateById(update);
         if (affectedRows != 1) {

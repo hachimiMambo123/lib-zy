@@ -3,11 +3,13 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { Aim, Expand, Fold, FullScreen, Refresh } from '@element-plus/icons-vue'
+import { Aim, Bell, Expand, Fold, FullScreen, Refresh } from '@element-plus/icons-vue'
 
 import SideMenu from '@/layout/components/SideMenu.vue'
 import TabsBar from '@/layout/components/TabsBar.vue'
 import UserMenu from '@/layout/components/UserMenu.vue'
+import NotificationCenter from '@/components/NotificationCenter.vue'
+import { getNotificationUnreadCount } from '@/api/notification'
 import { HOME_PATH } from '@/router'
 import { usePermissionStore } from '@/stores/permission'
 import { useTabsStore } from '@/stores/tabs'
@@ -23,6 +25,9 @@ const { cachedViews } = storeToRefs(tabsStore)
 
 const collapsed = ref(false)
 const isFullscreen = ref(document.fullscreenElement !== null)
+const notificationOpen = ref(false)
+const notificationUnreadCount = ref(0)
+let notificationPollTimer: number | undefined
 
 const currentTitle = computed(() => {
   if (route.path === HOME_PATH) {
@@ -59,11 +64,30 @@ tabsStore.restore((path) => router.getRoutes().some((item) => item.path === path
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', syncFullscreenState)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  void refreshNotificationCount()
+  notificationPollTimer = window.setInterval(() => {
+    if (!document.hidden) void refreshNotificationCount()
+  }, 30_000)
 })
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', syncFullscreenState)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (notificationPollTimer !== undefined) window.clearInterval(notificationPollTimer)
 })
+
+async function refreshNotificationCount(): Promise<void> {
+  try {
+    notificationUnreadCount.value = await getNotificationUnreadCount()
+  } catch {
+    // 轮询失败时保留上次角标，避免辅助请求干扰当前操作。
+  }
+}
+
+function handleVisibilityChange(): void {
+  if (!document.hidden) void refreshNotificationCount()
+}
 
 function findMenuPath(menus: MenuTreeItem[], path: string): string[] {
   for (const menu of menus) {
@@ -152,6 +176,11 @@ async function handleToggleFullscreen(): Promise<void> {
           <button class="app-topbar__tool" type="button" title="刷新" aria-label="刷新" @click="handleRefresh">
             <el-icon><Refresh /></el-icon>
           </button>
+          <el-badge :value="notificationUnreadCount" :hidden="notificationUnreadCount === 0" :max="99" class="notification-badge">
+            <button class="app-topbar__tool" type="button" title="通知" aria-label="通知" @click="notificationOpen = true">
+              <el-icon><Bell /></el-icon>
+            </button>
+          </el-badge>
           <button
             class="app-topbar__tool"
             type="button"
@@ -165,6 +194,8 @@ async function handleToggleFullscreen(): Promise<void> {
           <UserMenu />
         </div>
       </header>
+
+      <NotificationCenter v-model="notificationOpen" @count-updated="notificationUnreadCount = $event" />
 
       <TabsBar />
 
@@ -187,7 +218,7 @@ async function handleToggleFullscreen(): Promise<void> {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--paper-100);
+  background: #f4f7fb;
 }
 
 .app-sidebar {
@@ -197,10 +228,8 @@ async function handleToggleFullscreen(): Promise<void> {
   flex: 0 0 auto;
   flex-direction: column;
   width: 238px;
-  background:
-    linear-gradient(180deg, rgb(255 253 249 / 92%) 0%, rgb(247 242 232 / 96%) 100%),
-    var(--paper-100);
-  border-right: 1px solid var(--line);
+  background: #152a46;
+  border-right: 1px solid rgb(255 255 255 / 8%);
   transition: width 0.2s ease;
 }
 
@@ -211,8 +240,8 @@ async function handleToggleFullscreen(): Promise<void> {
   bottom: 0;
   width: 1px;
   content: '';
-  background: linear-gradient(180deg, transparent, var(--line-strong) 18%, var(--line-strong) 82%, transparent);
-  opacity: 0.55;
+  background: linear-gradient(180deg, transparent, rgb(255 255 255 / 20%) 18%, rgb(255 255 255 / 20%) 82%, transparent);
+  opacity: 0.45;
 }
 
 .app-sidebar--collapsed {
@@ -240,8 +269,8 @@ async function handleToggleFullscreen(): Promise<void> {
   font-family: var(--font-display);
   font-size: 21px;
   font-weight: 700;
-  color: #fdf8ef;
-  background: var(--ink-900);
+  color: #ffffff;
+  background: #1f6fe5;
   border-radius: 11px;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%), 0 10px 18px -12px rgb(23 36 31 / 70%);
 }
@@ -269,7 +298,7 @@ async function handleToggleFullscreen(): Promise<void> {
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--ink-950);
+  color: #ffffff;
 }
 
 .brand__text span {
@@ -277,7 +306,7 @@ async function handleToggleFullscreen(): Promise<void> {
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.16em;
-  color: var(--ink-400);
+  color: rgb(255 255 255 / 52%);
 }
 
 .app-sidebar__footer {
@@ -295,7 +324,7 @@ async function handleToggleFullscreen(): Promise<void> {
   min-width: 0;
   font-size: 10px;
   line-height: 1.5;
-  color: var(--ink-400);
+  color: rgb(255 255 255 / 50%);
   white-space: nowrap;
 }
 
@@ -313,10 +342,10 @@ async function handleToggleFullscreen(): Promise<void> {
   height: 32px;
   padding: 0;
   font-size: 15px;
-  color: var(--ink-500);
+  color: rgb(255 255 255 / 68%);
   cursor: pointer;
-  background: var(--paper-50);
-  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 9px;
   transition:
     color 0.16s ease,
@@ -325,9 +354,9 @@ async function handleToggleFullscreen(): Promise<void> {
 }
 
 .app-sidebar__collapse:hover {
-  color: var(--accent-600);
-  background: var(--accent-100);
-  border-color: var(--accent-200);
+  color: #ffffff;
+  background: #1f6fe5;
+  border-color: #1f6fe5;
 }
 
 .app-sidebar--collapsed .app-sidebar__footer {
@@ -341,10 +370,7 @@ async function handleToggleFullscreen(): Promise<void> {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  background:
-    radial-gradient(circle at 88% -10%, rgb(188 98 64 / 8%), transparent 34%),
-    radial-gradient(circle at 4% 104%, rgb(56 100 84 / 8%), transparent 30%),
-    var(--paper-100);
+  background: #f4f7fb;
 }
 
 .app-topbar {
@@ -355,7 +381,8 @@ async function handleToggleFullscreen(): Promise<void> {
   gap: 24px;
   height: 82px;
   padding: 0 28px;
-  border-bottom: 1px solid rgb(214 203 184 / 55%);
+  background: #ffffff;
+  border-bottom: 1px solid #e1e8f2;
 }
 
 .app-topbar__heading {
@@ -419,6 +446,8 @@ async function handleToggleFullscreen(): Promise<void> {
   gap: 4px;
   align-items: center;
 }
+
+.notification-badge { margin: 0 2px; }
 
 .app-topbar__tool {
   display: flex;
@@ -491,3 +520,5 @@ async function handleToggleFullscreen(): Promise<void> {
   }
 }
 </style>
+
+

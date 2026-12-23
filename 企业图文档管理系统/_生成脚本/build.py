@@ -13,21 +13,15 @@ from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
 from openpyxl.comments import Comment
 from openpyxl.worksheet.pagebreak import Break
 
-# 依赖 ZCode 的 xlsx 技能模板（base.py 提供配色与样式常量）。
-# 默认值是本机的插件缓存路径，换机器用环境变量 TWD_XLSX_SKILL 指到本地那份即可。
-SKILL = os.environ.get(
-    "TWD_XLSX_SKILL",
-    r"C:\Users\22789\.zcode\cli\plugins\cache\zcode-plugins-official\spreadsheets\0.1.7\skills\xlsx")
-sys.path.insert(0, SKILL)
-sys.path.insert(0, os.path.join(SKILL, "templates"))
-import base
-from base import (PRIMARY, NEUTRAL_900, NEUTRAL_600, NEUTRAL_200,
-                  NEUTRAL_100, NEUTRAL_0, ACCENT_NEGATIVE)
-
-# 本地字体优先：Windows 已安装 微软雅黑（含 Bold 字重）
-base.FONT_NAME = "微软雅黑"
-base.HEADER_BOLD = True
-FONT = base.FONT_NAME
+# 配色固定在生成器内，避免依赖已迁移机器上的插件绝对路径。
+PRIMARY = "1B2A4A"
+NEUTRAL_900 = "37352F"
+NEUTRAL_600 = "8C8A84"
+NEUTRAL_200 = "E9E9E8"
+NEUTRAL_100 = "F7F7F5"
+NEUTRAL_0 = "FFFFFF"
+ACCENT_NEGATIVE = "C0392B"
+FONT = "微软雅黑"
 
 from content import MODULES
 

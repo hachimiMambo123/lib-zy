@@ -68,7 +68,7 @@ async function handleCommand(command: string): Promise<void> {
 }
 
 .user-menu__trigger:hover {
-  background: rgb(30 47 40 / 5%);
+  background: #f0f6ff;
 }
 
 .user-menu__avatar {
@@ -81,8 +81,8 @@ async function handleCommand(command: string): Promise<void> {
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 700;
-  color: #fdf8ef;
-  background: linear-gradient(145deg, var(--pine-600), var(--ink-900));
+  color: #ffffff;
+  background: linear-gradient(145deg, #218c87, #18304f);
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
 }

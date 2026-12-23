@@ -146,7 +146,9 @@ public class DocumentAccessService {
             return allDenied(vo);
         }
         if (filter.isAdmin()) {
-            return allAllowed(vo, doc);
+            allAllowed(vo, doc);
+            applyReadOnlyStatus(vo, doc);
+            return vo;
         }
 
         boolean publicPolicy = Objects.equals(doc.getAccessPolicy(), AccessPolicy.PUBLIC);
@@ -181,7 +183,20 @@ public class DocumentAccessService {
         vo.setCanApprove(canApprove && canView);
         vo.setCanVoid(canVoid && canView);
         vo.setCanDelete(canView && canVoid && Objects.equals(doc.getStatus(), DocStatus.DRAFT));
+        applyReadOnlyStatus(vo, doc);
         return vo;
+    }
+
+    /** 已作废或归档文档保留查看与重新启用能力，但不允许继续编辑或流转版本。 */
+    private void applyReadOnlyStatus(DocumentAccessVo vo, DocDocument doc) {
+        if (Objects.equals(doc.getStatus(), DocStatus.VOIDED)
+                || Objects.equals(doc.getStatus(), DocStatus.ARCHIVED)) {
+            vo.setCanUploadVersion(false);
+            vo.setCanEditMeta(false);
+            vo.setCanPublish(false);
+            vo.setCanApprove(false);
+            vo.setCanDelete(false);
+        }
     }
 
     /** 数据范围内才谈得上可见；超管不受限 */

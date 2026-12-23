@@ -44,6 +44,7 @@ import com.twd.doccenter.module.workflow.mapper.WorkflowApprovalInstanceMapper;
 import com.twd.doccenter.module.workflow.mapper.WorkflowApprovalLogMapper;
 import com.twd.doccenter.module.workflow.mapper.WorkflowApprovalTaskMapper;
 import com.twd.doccenter.module.workflow.mapper.WorkflowBusinessRecordMapper;
+import com.twd.doccenter.module.notification.service.NotificationService;
 import com.twd.doccenter.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -112,6 +113,7 @@ public class ApprovalService {
     private final DocChangeLogService docChangeLogService;
     private final OperLogService operLogService;
     private final ObjectMapper objectMapper;
+    private final NotificationService notificationService;
 
     /**
      * 提交审核：把某个草稿（或已驳回）版本送审。
@@ -251,6 +253,7 @@ public class ApprovalService {
                 "{\"status\":\"PENDING_APPROVAL\",\"versionNo\":\"" + version.getVersionNo() + "\"}",
                 "提交审核：版本 " + version.getVersionNo()
                         + (reason == null ? "" : "，申请说明：" + reason), user);
+        notificationService.approvalSubmitted(document, version, task.getId(), reason, candidates, user);
         operLogService.recordSuccess(OperModule.WORKFLOW, BIZ_SUBMIT, record.getId(),
                 user.getUserId(), user.getRealName(), httpRequest);
         log.info("提交审核 docId={} versionId={} recordId={} 操作人={}",
@@ -400,6 +403,8 @@ public class ApprovalService {
                 changeDocumentStatus(document, DocStatus.DRAFT, user, bizType, taskId, httpRequest);
             }
         }
+
+        notificationService.approvalDecided(record, document, version, task.getId(), pass, opinion, user);
 
         docChangeLogService.record(document.getId(), version.getId(),
                 pass ? ChangeType.APPROVE : ChangeType.REJECT,

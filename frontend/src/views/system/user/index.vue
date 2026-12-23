@@ -369,7 +369,7 @@ async function handleImportFile(uploadFile: UploadFile): Promise<void> {
   try {
     importResult.value = await importUsers(file)
     importDialogVisible.value = true
-    if (importResult.value.failureCount === 0) {
+    if (importResult.value.successCount > 0) {
       await loadUsers()
     }
   } catch {
@@ -423,7 +423,10 @@ function canDelete(row: UserRow): boolean {
         @node-click="handleDeptSelect"
       >
         <template #default="{ data }">
-          <span :class="{ 'node-disabled': data.status === 0 }">{{ data.deptName }}</span>
+          <span class="dept-node-label" :class="{ 'node-disabled': data.status === 0 }">
+            <span>{{ data.deptName }}</span>
+            <span class="dept-node-count">{{ data.userCount ?? 0 }}</span>
+          </span>
         </template>
       </el-tree>
     </el-card>
@@ -588,7 +591,7 @@ function canDelete(row: UserRow): boolean {
       <template v-if="importResult">
         <p>表格数据共 {{ importResult.totalRows }} 行：成功 {{ importResult.successCount }} 条，失败 {{ importResult.failureCount }} 条。</p>
         <p v-if="importResult.failureCount > 0" class="import-tip">
-          存在问题时整批不会导入，请修正后重新上传。
+          有问题的行已跳过，成功导入的用户已加入列表；请按行号修正后重新导入。
         </p>
         <el-table scrollbar-always-on v-if="importResult.errors.length" :data="importResult.errors" border max-height="320">
           <el-table-column prop="rowNum" label="行号" width="80" />
@@ -691,6 +694,20 @@ function canDelete(row: UserRow): boolean {
 
 .node-disabled {
   color: var(--el-text-color-disabled);
+}
+
+.dept-node-label {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dept-node-count {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .full-width {

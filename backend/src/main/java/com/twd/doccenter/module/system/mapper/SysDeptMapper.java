@@ -2,6 +2,7 @@ package com.twd.doccenter.module.system.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.twd.doccenter.module.system.entity.SysDept;
+import com.twd.doccenter.module.system.vo.DeptUserCountVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -22,4 +23,7 @@ public interface SysDeptMapper extends BaseMapper<SysDept> {
      * <p>返回可读的引用说明与条数，例如「下级部门（共 2 个）」；没有引用时返回空集合。
      */
     List<String> selectDeptReferences(@Param("deptId") Long deptId);
+
+    /** 按部门统计直接归属用户数 */
+    List<DeptUserCountVo> selectUserCountsByDept();
 }

@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { ArrowRight, Lock, User } from '@element-plus/icons-vue'
 
-import { HOME_PATH } from '@/router'
+import { goToLoginLandingPage } from '@/router'
 import { useUserStore } from '@/stores/user'
 
-/** 登录页：账号密码登录，成功后回到原目标页或首页。 */
 const appTitle = import.meta.env.VITE_APP_TITLE
-const router = useRouter()
-const route = useRoute()
 const userStore = useUserStore()
 
 const formRef = ref<FormInstance>()
@@ -35,8 +31,7 @@ async function handleLogin(): Promise<void> {
   try {
     await userStore.login({ username: form.username.trim(), password: form.password })
     ElMessage.success('登入成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    await router.replace(redirect || HOME_PATH)
+    await goToLoginLandingPage()
   } catch {
     // 失败提示由请求拦截器统一给出
   } finally {
@@ -180,11 +175,11 @@ async function handleLogin(): Promise<void> {
   flex-direction: column;
   padding: 42px 56px 32px;
   overflow: hidden;
-  color: #f8f1e6;
+  color: #ffffff;
   background:
-    radial-gradient(circle at 84% 12%, rgb(188 98 64 / 24%), transparent 34%),
-    radial-gradient(circle at 12% 88%, rgb(56 100 84 / 40%), transparent 38%),
-    linear-gradient(145deg, #17241f 0%, #1e3129 56%, #243b31 100%);
+    radial-gradient(circle at 84% 12%, rgb(46 123 234 / 20%), transparent 34%),
+    radial-gradient(circle at 12% 88%, rgb(33 140 135 / 24%), transparent 38%),
+    linear-gradient(145deg, #152a46 0%, #18304f 56%, #1d416d 100%);
 }
 
 .login-brand::before {
@@ -231,7 +226,7 @@ async function handleLogin(): Promise<void> {
   font-size: 20px;
   font-weight: 700;
   color: var(--ink-950);
-  background: #f8f1e6;
+  background: #ffffff;
   border-radius: 10px;
 }
 
@@ -280,7 +275,7 @@ async function handleLogin(): Promise<void> {
 .login-brand h1 em {
   font-family: var(--font-display);
   font-style: normal;
-  color: #e7c9a8;
+  color: #b9d3fb;
 }
 
 .login-brand__desc {
@@ -325,7 +320,7 @@ async function handleLogin(): Promise<void> {
   margin: 0;
   font-size: 11px;
   line-height: 1.6;
-  color: rgb(248 241 230 / 48%);
+  color: rgb(255 255 255 / 48%);
 }
 
 .login-brand__art {
@@ -350,14 +345,14 @@ async function handleLogin(): Promise<void> {
 .archive-sheet--back {
   top: 18px;
   left: 34px;
-  background: #d9cbb7;
+  background: #c5d3e5;
   transform: rotate(10deg);
 }
 
 .archive-sheet--mid {
   top: 10px;
   left: 24px;
-  background: #f0e6d6;
+  background: #e8eef7;
   transform: rotate(4deg);
 }
 
@@ -365,7 +360,7 @@ async function handleLogin(): Promise<void> {
   top: 0;
   left: 12px;
   padding: 22px 20px;
-  background: #fbf6ec;
+  background: #ffffff;
   box-shadow: 0 22px 40px -24px rgb(0 0 0 / 50%);
 }
 
@@ -376,7 +371,7 @@ async function handleLogin(): Promise<void> {
   font-family: var(--font-mono);
   font-size: 7px;
   letter-spacing: 0.12em;
-  color: #8e7d68;
+  color: #567ca8;
 }
 
 .archive-sheet__stamp {
@@ -402,7 +397,7 @@ async function handleLogin(): Promise<void> {
   width: 76%;
   height: 5px;
   margin-bottom: 8px;
-  background: #e4d8c6;
+  background: #d9e3f0;
   border-radius: 3px;
 }
 
@@ -421,8 +416,8 @@ async function handleLogin(): Promise<void> {
   margin-top: 32px;
   padding-top: 14px;
   font-size: 9px;
-  color: #8e7d68;
-  border-top: 1px solid #e4d8c6;
+  color: #567ca8;
+  border-top: 1px solid #d9e3f0;
 }
 
 .archive-seal {
@@ -439,7 +434,7 @@ async function handleLogin(): Promise<void> {
   font-size: 22px;
   font-weight: 700;
   line-height: 1;
-  color: #f8f1e6;
+  color: #ffffff;
   background: var(--accent-600);
   border: 2px solid rgb(248 241 230 / 22%);
   border-radius: 50%;
@@ -470,7 +465,7 @@ async function handleLogin(): Promise<void> {
   justify-content: center;
   padding: 40px;
   background:
-    radial-gradient(circle at 50% 0%, rgb(188 98 64 / 6%), transparent 32%),
+    radial-gradient(circle at 50% 0%, rgb(46 123 234 / 6%), transparent 32%),
     var(--paper-100);
 }
 
@@ -522,7 +517,7 @@ async function handleLogin(): Promise<void> {
 .login-form :deep(.el-input__wrapper) {
   min-height: 44px;
   padding: 1px 13px;
-  background: #fffefa;
+  background: #ffffff;
 }
 
 .login-form__submit {
@@ -607,3 +602,6 @@ async function handleLogin(): Promise<void> {
   }
 }
 </style>
+
+
+

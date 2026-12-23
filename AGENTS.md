@@ -57,7 +57,7 @@
 
 ## 2. 本期范围：做什么、不做什么
 
-### 做（10 个模块 / 58 项子功能）
+### 做（10 个模块 / 58 项原定子功能，另含 2026-12-11 用户确认的站内通知追加项）
 
 | 模块 | 子功能数 | 主要内容 |
 |---|---|---|
@@ -71,6 +71,10 @@
 | 八、日志审计 | 5 | 登录日志、操作日志、文档访问日志、文档变更日志 |
 | 九、文件服务 | 4 | 通用上传、文件查询、预览/下载链接、在线预览 |
 | 十、开放接口 | 3 | 开放分类树、组合查询文档、结果过滤与调用约束 |
+
+**追加需求（2026-12-11）**：审批提交通知当前审核候选人、审批结论通知发起人并展示意见、发布通知当前有权查看文档的用户；顶部通知入口、未读数、历史列表与已读管理。该追加项由用户明确授权，不改变原 58 项的历史统计。
+
+**追加需求（2026-12-20）**：每日北京时间 09:00 及应用启动时检查异常账号，向启用超管发送站内汇总提醒。按已确认设计检查 90 天未登录、资料不完整、账号状态异常和角色组合可能过宽；正常停用账号排除，只提醒人工检查，不改变账号权限。通知可不关联文档/版本，旧库执行 `scripts/upgrade-account-check-notifications.sql`。规则与验收见工程文档，本追加项不改变原 58 项统计。
 
 逐项明细见 `企业图文档管理系统/企业图文档管理系统_功能模块与开发进度表.xlsx`（116 行任务，含前端/后端两行）。
 
@@ -127,7 +131,7 @@
 
 | 组件 | 版本 | 监听 | 说明 |
 |---|---|---|---|
-| MySQL | 8.0.43（绿色版） | 127.0.0.1:**3307** | 本机 3306 是另一个项目的 5.7，**不要动**；库 `doc_center` 已建好并导入 35 张表 |
+| MySQL | 8.0.43（绿色版） | 127.0.0.1:**3307** | 本机 3306 是另一个项目的 5.7，**不要动**；库 `doc_center` 已建好，原结构 35 张表；通知追加项增加 `sys_notification` |
 | Redis | 5.0.14（已有服务） | 127.0.0.1:**6380** | 带密码，非 6379 |
 | MinIO | RELEASE.2025-09-07 | 127.0.0.1:**9000**（控制台 9001） | 无服务，用脚本启停 |
 | JDK / Maven / Node | Temurin 21.0.8 / 3.9.14 / 22.16 | — | 均符合技术栈要求 |
@@ -136,7 +140,7 @@
 
 - 启停：`scripts\start-env.cmd` / `scripts\status-env.cmd` / `scripts\stop-env.cmd`——**本机自用的 Windows 脚本，
   不在仓库里**（`.gitignore` 排除了 `scripts/*.cmd`，因为里面写死了本机安装路径）；MySQL 与 MinIO 不是
-  Windows 服务，**重启电脑后要重新执行 start**。仓库里 `scripts/` 只放跨平台的 `init-local-data.sql`。
+  Windows 服务，**重启电脑后要重新执行 start**。仓库里 `scripts/` 放跨平台的初始化与升级 SQL。
 - 连接凭据写在 **`.env.local`**（已 gitignore，不提交）；脚本 `.cmd` 本身不含密码。
 - MySQL 8 客户端封装：`mysql8` / `mysqldump8` / `mysqladmin8`（在 PATH 上）。
 
@@ -159,7 +163,7 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 │   ├── 企业图文档管理系统_软件需求规格说明书.docx
 │   ├── 企业图文档管理系统_功能说明文档_用户版.docx
 │   ├── 企业图文档管理系统_功能模块与开发进度表.xlsx
-│   ├── doc_center.sql               # **数据库结构唯一依据**（35 张表，不得擅自改）
+│   ├── doc_center.sql               # **数据库结构唯一依据**（原 35 张表 + 用户确认的通知表）
 │   └── _生成脚本/                    # 进度表生成脚本（build.py + content.py，改范围时用脚本重建）
 │
 ├── docs/                            # 四份工程文档，命名固定
@@ -170,6 +174,7 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 │
 ├── scripts/                         # 只放**跨平台**的东西，保证别的系统也能用
 │   ├── init-local-data.sql          # 本地初始化数据：部门、角色、账号、菜单、系统配置
+│   ├── upgrade-notifications.sql    # 既有库增加站内通知表
 │   └── seed-demo-data.py            # 可重复执行的演示数据：文档、版本、文件、审批与日志
 │                                    # 启停脚本是本机自用的 .cmd，不入库（见第 3 节与 12.3 节）
 │
@@ -187,6 +192,7 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 │       │       ├── document/        #   （模块三、四、五、六：分类、扩展字段、台账、版本与权限规则）
 │       │       ├── file/            #   （模块九：文件服务）
 │       │       ├── workflow/        #   （模块七：本地审批）
+│       │       ├── notification/    #   （站内审批与发布通知，用户 2026-12-11 追加）
 │       │       ├── audit/           #   （模块八：四类日志）
 │       │       ├── dashboard/       #   （模块二：首页工作台）
 │       │       └── open/            #   （模块十：开放接口，`/open/api/**` 免登录）
@@ -266,9 +272,9 @@ LibZY/                               ← Git 仓库根（见第 12 节）
 
 ## 6. 数据模型
 
-### 在用表（26 张）
+### 在用表（27 张）
 
-- **系统管理（10）**：`sys_user`、`sys_dept`、`sys_role`、`sys_user_role`、`sys_role_menu`、`sys_role_dept_scope`、`sys_menu`、`sys_config`、`sys_login_log`、`sys_oper_log`
+- **系统管理与通知（11）**：`sys_user`、`sys_dept`、`sys_role`、`sys_user_role`、`sys_role_menu`、`sys_role_dept_scope`、`sys_menu`、`sys_config`、`sys_login_log`、`sys_oper_log`、`sys_notification`
 - **文档中心（12）**：`doc_category`、`doc_category_field`、`doc_document`、`doc_document_ext`、`doc_version`、`doc_version_rule`、`doc_file_object`、`doc_permission_rule`、`doc_tag`、`doc_document_tag`、`doc_access_log`、`doc_change_log`
 - **审批流程（4）**：`wf_business_record`、`wf_approval_instance`、`wf_approval_task`、`wf_approval_log`
 
@@ -591,3 +597,7 @@ scripts/*.cmd
 - **推送**：首次 `git push -u origin main`，之后 `git push`；远端是 Gitee，HTTPS 会要账号与令牌
   （凭据配在本机，不要写进仓库）。推之前先 `git log --oneline -5` 与 `git status` 看一眼要推什么。
 - **提交/推送前自检**：能编译、`npm run build` 通过、没有把密码/密钥/Token 带进去、`git status` 里没有本该忽略的文件。允许提交 WIP，但不要把它标成"完成"。
+
+## 智能检索追加范围（2026-12-16 用户确认）
+
+在原 58 项之外追加智能检索与文档问答，采用 MySQL ngram 关键词与自托管 Qdrant 向量混合检索。仅当前已发布版本，逐篇复用文档权限并在模型调用前、返回前复核。管理员须在系统配置中确认云端数据范围；部署开关和业务开关默认均关闭。支持 PDF、DOCX、UTF-8 TXT，不含 OCR/CAD；不保存问答历史。派生数据表为 doc_search_chunk、doc_search_task，结构以本仓库 doc_center.sql 为准。迁移、接口与验收口径见工程文档追加节。该追加功能以本次确认设计为依据，线上参考环境没有对应页面，不做线上写入或自测。

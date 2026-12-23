@@ -48,6 +48,20 @@ app:
     access-key: <MINIO_ROOT_USER>
     secret-key: <MINIO_ROOT_PASSWORD>
     bucket: doc-center
+  office-preview:
+    # LibreOffice 可执行文件（Linux 通常为 soffice；Windows 配置 soffice.exe 完整路径）
+    executable: soffice
+    timeout-seconds: 60
+    max-input-mb: 100
+    max-output-mb: 200
+  ai-review:
+    # 仅使用演示/脱敏文件；启用前配置兼容 Chat Completions 的专用测试服务与密钥
+    enabled: false
+    endpoint: <AI_REVIEW_ENDPOINT>
+    api-key: <AI_REVIEW_API_KEY>
+    model: <AI_REVIEW_MODEL>
+    connect-timeout-seconds: 5
+    read-timeout-seconds: 60
 
 logging:
   level:

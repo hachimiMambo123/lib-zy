@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.notification.mapper.NotificationMapper">
+    <insert id="insertOnce" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_notification
+            (recipient_user_id, event_key, event_type, title, content, document_id, version_id, task_id, created_by)
+        VALUES (#{recipientUserId}, #{eventKey}, #{eventType}, #{title}, #{content}, #{documentId}, #{versionId}, #{taskId}, #{createdBy})
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <sql id="documentVisibleFilter">
+        d.id IS NOT NULL
+        <choose>
+            <when test="!access.admin and !access.allDepts and !access.selfOnly and (access.deptIds == null or access.deptIds.size() == 0)">
+                AND 1 = 0
+            </when>
+            <otherwise>
+                <include refid="com.twd.doccenter.module.document.mapper.DocDocumentMapper.visibilityFilter"/>
+            </otherwise>
+        </choose>
+        <if test="!canReview">
+            AND n.event_type &lt;&gt; 'APPROVAL_SUBMITTED'
+        </if>
+        <if test="canReview and !access.admin">
+            AND (n.event_type &lt;&gt; 'APPROVAL_SUBMITTED' OR EXISTS (
+                SELECT 1 FROM doc_permission_rule pr
+                WHERE pr.can_approve = 1
+                AND ((pr.target_type = 2 AND pr.target_id = d.id)
+                    OR (d.access_policy = 2 AND pr.target_type = 1 AND pr.target_id = d.category_id))
+                AND ((pr.subject_type = 3 AND pr.subject_id = #{access.userId})
+                    <if test="access.deptIds != null and access.deptIds.size() > 0">
+                    OR (pr.subject_type = 2 AND pr.subject_id IN
+                        <foreach collection="access.deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>)
+                    </if>
+                    <if test="access.roleIds != null and access.roleIds.size() > 0">
+                    OR (pr.subject_type = 1 AND pr.subject_id IN
+                        <foreach collection="access.roleIds" item="roleId" open="(" separator="," close=")">#{roleId}</foreach>)
+                    </if>
+                ) AND d.access_policy &lt;&gt; 1
+            ))
+        </if>
+    </sql>
+
+    <!-- Account reminders are independent of document access and require current enabled admin identity. -->
+    <sql id="visibleFilter">
+        n.recipient_user_id = #{access.userId}
+        AND (
+            (n.event_type = 'ACCOUNT_CHECK'
+            <choose>
+                <when test="access.admin">
+                    AND EXISTS (SELECT 1 FROM sys_user recipient
+                                WHERE recipient.id = n.recipient_user_id
+                                  AND recipient.status = 1 AND recipient.is_admin = 1)
+                </when>
+                <otherwise>AND 1 = 0</otherwise>
+            </choose>
+            )
+            OR (n.event_type IN ('APPROVAL_SUBMITTED', 'APPROVAL_DECIDED', 'DOCUMENT_PUBLISHED')
+                AND <include refid="documentVisibleFilter"/>)
+        )
+    </sql>
+
+    <select id="selectAccountCheckRecipientIds" resultType="java.lang.Long">
+        SELECT recipient_user_id FROM sys_notification
+        WHERE event_key = #{eventKey} AND recipient_user_id IN
+        <foreach collection="recipientIds" item="recipientId" open="(" separator="," close=")">#{recipientId}</foreach>
+        FOR UPDATE
+    </select>
+
+    <select id="selectVisiblePage" resultType="com.twd.doccenter.module.notification.entity.SysNotification">
+        SELECT n.* FROM sys_notification n LEFT JOIN doc_document d ON d.id = n.document_id
+        WHERE <include refid="visibleFilter"/>
+        <if test="unreadOnly">AND n.read_at IS NULL</if>
+        ORDER BY n.created_at DESC, n.id DESC
+    </select>
+
+    <select id="countVisibleUnread" resultType="long">
+        SELECT COUNT(*) FROM sys_notification n LEFT JOIN doc_document d ON d.id = n.document_id
+        WHERE n.read_at IS NULL AND <include refid="visibleFilter"/>
+    </select>
+
+    <select id="selectVisible" resultType="com.twd.doccenter.module.notification.entity.SysNotification">
+        SELECT n.* FROM sys_notification n LEFT JOIN doc_document d ON d.id = n.document_id
+        WHERE n.id = #{id} AND <include refid="visibleFilter"/>
+    </select>
+
+    <update id="markVisibleRead">
+        UPDATE sys_notification n LEFT JOIN doc_document d ON d.id = n.document_id
+        SET n.read_at = CURRENT_TIMESTAMP
+        WHERE n.read_at IS NULL AND <include refid="visibleFilter"/>
+        <if test="id != null">AND n.id = #{id}</if>
+    </update>
+</mapper>

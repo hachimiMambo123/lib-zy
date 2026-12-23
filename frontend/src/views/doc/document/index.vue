@@ -16,9 +16,13 @@ import {
   listVersionRuleOptions,
   pageDocuments,
   updateDocument,
+  uploadDocumentVersion,
   voidDocument,
 } from '@/api/document'
+import { recognizeFileContent } from '@/api/file'
 import FilterLayout from '@/components/FilterLayout.vue'
+import FileUpload from '@/components/FileUpload.vue'
+import ContentRecognitionDialog from '@/components/ContentRecognitionDialog.vue'
 import { getDeptTree } from '@/api/system'
 import {
   ACCESS_POLICY_OPTIONS,
@@ -31,8 +35,10 @@ import {
 } from '@/constants/document'
 import type {
  CategoryNode, Tag, VersionRuleOption } from '@/types/document-config'
+import type { DeptNode } from '@/types/system'
 import type {
  DocumentPayload, DocumentRow } from '@/types/document'
+import type { ContentRecognition, FileObject } from '@/types/file'
 
 /**
  * 文档台账（需求 M05-001 ~ M05-007）。
@@ -81,6 +87,7 @@ const query = reactive({
 
 const ownerOptions = ref<Array<{ id: number; realName: string; username: string }>>([])
 const deptOptions = ref<Array<{ id: number; label: string }>>([])
+const deptFormOptions = ref<Array<{ id: number; label: string; disabled: boolean }>>([])
 
 onMounted(async () => {
   await loadDeptOptions()
@@ -127,9 +134,15 @@ async function loadDeptOptions(): Promise<void> {
   try {
     const tree = await getDeptTree({ silent: true })
     const flat: Array<{ id: number; label: string }> = []
-    const walk = (nodes: typeof tree, depth: number): void => {
+    const formFlat: Array<{ id: number; label: string; disabled: boolean }> = []
+    const walk = (nodes: DeptNode[], depth: number): void => {
       for (const node of nodes) {
         flat.push({ id: node.id, label: `${'—'.repeat(depth)}${node.deptName}` })
+        formFlat.push({
+          id: node.id,
+          label: node.deptName,
+          disabled: Boolean(node.children?.length) && node.parentId !== 0,
+        })
         if (node.children?.length) {
           walk(node.children, depth + 1)
         }
@@ -137,8 +150,10 @@ async function loadDeptOptions(): Promise<void> {
     }
     walk(tree, 0)
     deptOptions.value = flat
+    deptFormOptions.value = formFlat
   } catch {
     deptOptions.value = []
+    deptFormOptions.value = []
   }
 }
 
@@ -261,8 +276,12 @@ const editingId = ref<number | null>(null)
 const formRef = ref<FormInstance>()
 const tagOptions = ref<Tag[]>([])
 const versionRuleOptions = ref<VersionRuleOption[]>([])
-const categoryFlatOptions = ref<Array<{ id: number; label: string }>>([])
+const categoryFlatOptions = ref<Array<{ id: number; label: string; disabled: boolean }>>([])
 const parentDocumentOptions = ref<Array<{ id: number; docNo: string; docName: string }>>([])
+const pendingInitialFile = ref<FileObject | null>(null)
+const replaceInitialFile = ref(false)
+const recognitionVisible = ref(false)
+const recognitionResult = ref<ContentRecognition | null>(null)
 
 const form = reactive({
   docNo: '',
@@ -280,6 +299,7 @@ const form = reactive({
   sourceType: 1,
   keywords: '',
   description: '',
+  effectiveDate: '' as string,
 })
 
 const rules: FormRules = {
@@ -295,18 +315,18 @@ const rules: FormRules = {
 }
 
 function flattenCategories(): void {
-  const flat: Array<{ id: number; label: string }> = []
-  const walk = (nodes: CategoryNode[], depth: number): void => {
+  const flat: Array<{ id: number; label: string; disabled: boolean }> = []
+  const walk = (nodes: CategoryNode[]): void => {
     for (const node of nodes) {
       if (node.status === 1) {
-        flat.push({ id: node.id, label: `${'—'.repeat(depth)}${node.categoryName}` })
+        flat.push({ id: node.id, label: node.categoryName, disabled: Boolean(node.children?.length) })
       }
       if (node.children?.length) {
-        walk(node.children, depth + 1)
+        walk(node.children)
       }
     }
   }
-  walk(categoryTree.value, 0)
+  walk(categoryTree.value)
   categoryFlatOptions.value = flat
 }
 
@@ -314,13 +334,23 @@ async function openCreate(): Promise<void> {
   editingId.value = null
   drawerTitle.value = '新增文档'
   Object.assign(form, {
-    docNo: '', docName: '', drawingNo: '', categoryId: selectedCategoryId.value, deptId: null,
+    docNo: '', docName: '', drawingNo: '', categoryId: null, deptId: null,
     ownerUserId: null, versionRuleId: null, tagIds: [], parentDocumentId: null,
     accessPolicy: 2, confidentialityLevel: 1, controlLevel: 1, sourceType: 1, keywords: '', description: '',
+    effectiveDate: '',
   })
+  pendingInitialFile.value = null
+  replaceInitialFile.value = false
   drawerVisible.value = true
   formRef.value?.clearValidate()
   flattenCategories()
+  if (selectedCategoryId.value !== null
+      && categoryFlatOptions.value.some((item) => item.id === selectedCategoryId.value && !item.disabled)) {
+    form.categoryId = selectedCategoryId.value
+  }
+  if (query.deptId !== null && deptFormOptions.value.some((item) => item.id === query.deptId && !item.disabled)) {
+    form.deptId = query.deptId
+  }
   await Promise.all([loadTagOptions(), loadVersionRuleOptions(), loadParentDocumentOptions()])
 }
 
@@ -350,6 +380,7 @@ async function openEdit(id: number): Promise<void> {
     sourceType: detail.sourceType,
     keywords: detail.keywords ?? '',
     description: detail.description ?? '',
+    effectiveDate: detail.effectiveDate ?? '',
   })
   drawerVisible.value = true
   formRef.value?.clearValidate()
@@ -411,12 +442,21 @@ async function handleSubmit(): Promise<void> {
     sourceType: form.sourceType,
     keywords: form.keywords.trim(),
     description: form.description.trim(),
+    effectiveDate: form.effectiveDate || undefined,
   }
   submitting.value = true
   try {
     if (editingId.value === null) {
       const id = await createDocument(payload)
       ElMessage.success('新增成功')
+      if (pendingInitialFile.value) {
+        try {
+          await uploadDocumentVersion(id, { fileId: pendingInitialFile.value.id })
+          ElMessage.success('初始版本已登记')
+        } catch {
+          ElMessage.warning('文档已创建，但初始版本登记失败；请进入文档详情重新上传文件。')
+        }
+      }
       drawerVisible.value = false
       await loadDocuments()
       void router.push(`/doc/document-detail/${id}`)
@@ -431,6 +471,30 @@ async function handleSubmit(): Promise<void> {
   } finally {
     submitting.value = false
   }
+}
+
+async function handleInitialFileUploaded(file: FileObject): Promise<void> {
+  pendingInitialFile.value = file
+  replaceInitialFile.value = false
+  try {
+    recognitionResult.value = await recognizeFileContent(file.id)
+  } catch {
+    recognitionResult.value = { fileId: file.id, docName: file.originalFileName.replace(/\.[^.]+$/, ''),
+      docNo: null, effectiveDate: null, suggestedCategoryId: null, suggestedCategoryName: null,
+      message: '文件已上传，但内容识别失败。请手动填写文档信息。' }
+  }
+  recognitionVisible.value = true
+}
+
+function applyRecognition(value: ContentRecognition): void {
+  // Confirmation copies suggestions into the unsaved form; the ordinary Save action persists them.
+  if (value.docName) form.docName = value.docName
+  if (value.docNo) form.docNo = value.docNo
+  if (value.effectiveDate) form.effectiveDate = `${value.effectiveDate}T00:00:00`
+  if (value.suggestedCategoryId && categoryFlatOptions.value.some((item) => item.id === value.suggestedCategoryId && !item.disabled)) {
+    form.categoryId = value.suggestedCategoryId
+  }
+  recognitionVisible.value = false
 }
 
 /* ---------------------------- 状态与删除 ---------------------------- */
@@ -726,6 +790,7 @@ function openDetail(row: DocumentRow): void {
               :key="item.id"
               :label="item.label"
               :value="item.id"
+              :disabled="editingId === null && item.disabled"
             />
           </el-select>
         </el-form-item>
@@ -764,7 +829,13 @@ function openDetail(row: DocumentRow): void {
         </el-form-item>
         <el-form-item label="所属部门">
           <el-select v-model="form.deptId" clearable placeholder="请选择部门" class="full-width">
-            <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.label" :value="dept.id" />
+            <el-option
+              v-for="dept in deptFormOptions"
+              :key="dept.id"
+              :label="dept.label"
+              :value="dept.id"
+              :disabled="editingId === null && dept.disabled"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="父级文档">
@@ -824,14 +895,39 @@ function openDetail(row: DocumentRow): void {
         <el-form-item label="描述">
           <el-input v-model="form.description" type="textarea" :rows="3" maxlength="1000" show-word-limit />
         </el-form-item>
+        <el-form-item v-if="editingId === null" label="上传文件">
+          <div v-if="pendingInitialFile" class="initial-file">
+            <div class="initial-file__name"><el-icon><Document /></el-icon>{{ pendingInitialFile.originalFileName }}</div>
+            <div class="initial-file__meta">已上传 · {{ (pendingInitialFile.fileSize / 1024 / 1024).toFixed(2) }} MB</div>
+            <div class="initial-file__hint">点击下方“确定”保存文档时，此文件会登记为初始版本。</div>
+            <div class="initial-file__actions">
+              <el-button size="small" @click="replaceInitialFile = !replaceInitialFile">
+                {{ replaceInitialFile ? '取消更换' : '更换文件' }}
+              </el-button>
+              <el-button size="small" type="danger" @click="pendingInitialFile = null; replaceInitialFile = false">移除</el-button>
+            </div>
+            <FileUpload v-if="replaceInitialFile" @success="handleInitialFileUploaded" />
+          </div>
+          <FileUpload v-else @success="handleInitialFileUploaded" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="drawerVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
       </template>
     </el-drawer>
+    <ContentRecognitionDialog v-model="recognitionVisible" :result="recognitionResult"
+      :categories="categoryFlatOptions.map(item => ({ id: item.id, label: item.label }))" @confirm="applyRecognition" />
   </div>
 </template>
+
+<style scoped>
+.initial-file { width: 100%; padding: 12px; border: 1px solid var(--el-border-color); border-radius: 6px; }
+.initial-file__name { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; color: var(--el-text-color-primary); }
+.initial-file__meta { margin: 6px 0 10px 24px; color: var(--el-color-success); font-size: 12px; }
+.initial-file__hint { margin: 0 0 10px 24px; color: var(--el-text-color-secondary); font-size: 12px; }
+.initial-file__actions { display: flex; align-items: center; gap: 10px; }
+</style>
 
 <style scoped>
 .document-page {

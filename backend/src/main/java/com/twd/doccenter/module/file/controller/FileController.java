@@ -4,9 +4,11 @@ import com.twd.doccenter.common.api.ApiResponse;
 import com.twd.doccenter.common.exception.BizException;
 import com.twd.doccenter.module.file.dto.FileQuery;
 import com.twd.doccenter.module.file.service.FileService;
+import com.twd.doccenter.module.file.service.FileContentRecognitionService;
 import com.twd.doccenter.module.file.vo.DocFileVo;
 import com.twd.doccenter.module.file.vo.FileObjectVo;
 import com.twd.doccenter.module.file.vo.FileUrlVo;
+import com.twd.doccenter.module.file.vo.ContentRecognitionVo;
 import com.twd.doccenter.module.file.vo.UploadPolicyVo;
 import com.twd.doccenter.security.LoginUserContext;
 import com.twd.doccenter.security.RequiresPermission;
@@ -42,6 +44,7 @@ import java.util.List;
 public class FileController {
 
     private final FileService fileService;
+    private final FileContentRecognitionService contentRecognitionService;
 
     /** 上传约束：允许的后缀与单文件大小上限（上传组件用来设置 accept 与提示文案） */
     @GetMapping("/upload-policy")
@@ -58,6 +61,13 @@ public class FileController {
             throw new BizException("请选择要上传的文件");
         }
         return ApiResponse.success(fileService.upload(file, LoginUserContext.require(), httpRequest));
+    }
+
+    /** Upload-time content recognition; results are suggestions and never update document data. */
+    @PostMapping("/{id}/recognition")
+    @RequiresPermission({"doc:document:uploadInitial", "doc:document:uploadVersion", "doc:document:replaceFile"})
+    public ApiResponse<ContentRecognitionVo> recognize(@PathVariable Long id) {
+        return ApiResponse.success(contentRecognitionService.recognize(id, LoginUserContext.require()));
     }
 
     /** 按文档或版本查文件（两个条件至少给一个，都给时按交集） */

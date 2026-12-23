@@ -3,6 +3,7 @@ package com.twd.doccenter.module.workflow.dto;
 import com.twd.doccenter.common.dto.PageQuery;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import java.time.LocalDateTime;
 
 /**
  * 审批任务查询条件（需求 M07-001）。
@@ -37,4 +38,8 @@ public class WorkflowTaskQuery extends PageQuery {
 
     /** 排序方向：{@code asc} 升序，其它值（含为空）按降序 */
     private String sortOrder;
+
+    /** 仅供受控业务查询使用：完成时间下限。 */
+    private LocalDateTime finishedFrom;
 }
+

@@ -124,7 +124,7 @@ public class UserController {
      * 用户批量导入（Excel）。
      *
      * <p>权限沿用「新增用户」的标识：导入就是批量新增，没有单独的导入权限标识。
-     * 校验不通过时整批不导入，只返回每行的原因（正文见 {@code UserImportService}）。
+     * 合格行导入，问题行跳过并返回每行的原因（正文见 {@code UserImportService}）。
      */
     @PostMapping("/import")
     @RequiresPermission("system:user:add")

@@ -41,9 +41,9 @@ const activeMenu = computed(() => route.path)
   min-height: 0;
   padding: 2px 10px;
   --el-menu-bg-color: transparent;
-  --el-menu-text-color: var(--ink-700);
-  --el-menu-active-color: #fdf8ef;
-  --el-menu-hover-bg-color: rgb(30 47 40 / 6%);
+  --el-menu-text-color: rgb(255 255 255 / 76%);
+  --el-menu-active-color: #ffffff;
+  --el-menu-hover-bg-color: rgb(255 255 255 / 8%);
   --el-menu-base-level-padding: 13px;
   --el-menu-level-padding: 14px;
   --el-menu-item-height: 42px;
@@ -66,14 +66,14 @@ const activeMenu = computed(() => route.path)
 
 .side-menu :deep(.el-menu-item:hover),
 .side-menu :deep(.el-sub-menu__title:hover) {
-  color: var(--ink-950);
-  background: rgb(30 47 40 / 5%);
+  color: #ffffff;
+  background: rgb(255 255 255 / 8%);
 }
 
 .side-menu :deep(.el-menu-item.is-active) {
-  color: #fdf8ef;
-  background: var(--ink-900);
-  box-shadow: 0 12px 20px -18px rgb(23 36 31 / 80%);
+  color: #ffffff;
+  background: #2868c7;
+  box-shadow: 0 12px 20px -18px rgb(0 0 0 / 80%);
 }
 
 .side-menu :deep(.el-menu-item.is-active::before) {
@@ -83,7 +83,7 @@ const activeMenu = computed(() => route.path)
   width: 3px;
   height: 16px;
   content: '';
-  background: var(--accent-500);
+  background: #64a2ff;
   border-radius: 0 3px 3px 0;
   transform: translateY(-50%);
 }
@@ -92,15 +92,15 @@ const activeMenu = computed(() => route.path)
 .side-menu :deep(.el-sub-menu__title .el-icon) {
   margin-right: 10px;
   font-size: 16px;
-  color: var(--ink-400);
+  color: rgb(255 255 255 / 55%);
 }
 
 .side-menu :deep(.el-menu-item.is-active .el-icon) {
-  color: var(--accent-200);
+  color: #b9d3fb;
 }
 
 .side-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
-  color: var(--ink-950);
+  color: #ffffff;
 }
 
 .side-menu :deep(.el-menu--collapse) {
@@ -160,3 +160,5 @@ const activeMenu = computed(() => route.path)
   background: var(--accent-100);
 }
 </style>
+
+

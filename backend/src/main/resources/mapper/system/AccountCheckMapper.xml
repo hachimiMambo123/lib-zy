@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.twd.doccenter.module.system.mapper.AccountCheckMapper">
+    <select id="selectAccountsAfter" resultType="com.twd.doccenter.module.system.vo.AccountCheckUserVo">
+        SELECT u.id, u.username, u.real_name, u.mobile, u.email, u.dept_id, u.status, u.is_admin,
+               u.last_login_time, u.created_at, d.id AS existing_dept_id, d.status AS dept_status
+        FROM sys_user u LEFT JOIN sys_dept d ON d.id = u.dept_id
+        WHERE u.id &gt; #{afterId} AND (u.status IS NULL OR u.status &lt;&gt; 0)
+        ORDER BY u.id LIMIT #{limit}
+    </select>
+    <select id="selectEnabledRoles" resultType="com.twd.doccenter.module.system.vo.AccountCheckRoleVo">
+        SELECT ur.user_id, r.id AS role_id, r.role_name, r.data_scope
+        FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id AND r.status = 1
+        WHERE ur.user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">#{userId}</foreach>
+        ORDER BY ur.user_id, r.id
+    </select>
+    <select id="selectEnabledAdminIds" resultType="java.lang.Long">
+        SELECT id FROM sys_user WHERE status = 1 AND is_admin = 1 ORDER BY id FOR UPDATE
+    </select>
+</mapper>

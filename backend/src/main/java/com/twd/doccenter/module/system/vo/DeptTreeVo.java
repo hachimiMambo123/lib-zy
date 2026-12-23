@@ -36,6 +36,7 @@ public class DeptTreeVo {
 
     /** 状态：1启用 0停用 */
     private Integer status;
+    private Long userCount;
 
     /** 子部门 */
     private List<DeptTreeVo> children;

@@ -101,6 +101,7 @@ public class DocumentService {
     private final DocAccessLogService docAccessLogService;
     private final OperLogService operLogService;
     private final ObjectMapper objectMapper;
+    private final com.twd.doccenter.module.search.service.SearchQueueService searchQueue;
 
     /** 台账分页查询（筛选 + 可见性） */
     public PageResult<DocumentVo> page(DocumentQuery query, LoginUser user) {
@@ -201,7 +202,7 @@ public class DocumentService {
     @Transactional
     public void update(Long id, DocumentSaveRequest request, LoginUser user, HttpServletRequest httpRequest) {
         DocDocument existing = requireVisibleDocument(id, user);
-        requireAction(existing, user, DocumentAccessVo::getCanEditMeta, "没有编辑该文档的权限");
+        requireEditMeta(existing, user, "没有编辑该文档的权限");
         requireReferences(request);
 
         DocDocument update = new DocDocument();
@@ -316,6 +317,7 @@ public class DocumentService {
                 .eq(DocPermissionRule::getTargetType, 2)
                 .eq(DocPermissionRule::getTargetId, id));
         versionMapper.delete(Wrappers.<DocVersion>lambdaQuery().eq(DocVersion::getDocumentId, id));
+        searchQueue.enqueue(id);
         documentMapper.deleteById(id);
 
         docChangeLogService.record(id, null, ChangeType.UPDATE_META,
@@ -334,7 +336,7 @@ public class DocumentService {
     @Transactional
     public void bindTags(Long id, List<Long> tagIds, LoginUser user, HttpServletRequest httpRequest) {
         DocDocument document = requireVisibleDocument(id, user);
-        requireAction(document, user, DocumentAccessVo::getCanEditMeta, "没有编辑该文档标签的权限");
+        requireEditMeta(document, user, "没有编辑该文档标签的权限");
         saveTags(id, tagIds);
         List<TagVo> tags = documentTagMapper.selectTagsByDocument(id);
         String names = tags.isEmpty() ? "（清空）" : tags.stream().map(TagVo::getTagName).collect(java.util.stream.Collectors.joining("、"));
@@ -353,7 +355,7 @@ public class DocumentService {
     @Transactional
     public void setVersionRule(Long id, Long versionRuleId, LoginUser user, HttpServletRequest httpRequest) {
         DocDocument document = requireVisibleDocument(id, user);
-        requireAction(document, user, DocumentAccessVo::getCanEditMeta, "没有设置该文档版本规则的权限");
+        requireEditMeta(document, user, "没有设置该文档版本规则的权限");
         if (versionRuleId != null) {
             var rule = versionRuleMapper.selectById(versionRuleId);
             if (rule == null) {
@@ -405,6 +407,14 @@ public class DocumentService {
         }
     }
 
+    /** 编辑类操作在归档文档上返回明确的状态提示，其余状态继续按权限提示处理。 */
+    public void requireEditMeta(DocDocument document, LoginUser user, String permissionMessage) {
+        if (Objects.equals(document.getStatus(), DocStatus.ARCHIVED)) {
+            throw new BizException(ResultCode.FORBIDDEN, "文档已归档，无法编辑");
+        }
+        requireAction(document, user, DocumentAccessVo::getCanEditMeta, permissionMessage);
+    }
+
     private void changeStatus(DocDocument document, int status, LoginUser user) {
         DocDocument update = new DocDocument();
         update.setId(document.getId());
@@ -415,6 +425,7 @@ public class DocumentService {
         if (affectedRows != 1) {
             throw new BizException("该文档已被他人修改，请刷新后重试");
         }
+        searchQueue.enqueue(document.getId());
     }
 
     private DocDocument loadDocument(Long id) {

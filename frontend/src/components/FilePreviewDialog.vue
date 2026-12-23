@@ -31,6 +31,7 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: boolean): void }>
 const loading = ref(false)
 const url = ref('')
 const fileExt = ref('')
+const sourceFileExt = ref('')
 const errorMessage = ref('')
 
 const visible = computed({
@@ -73,10 +74,11 @@ async function load(fileId: number): Promise<void> {
   errorMessage.value = ''
   url.value = ''
   fileExt.value = ''
+  sourceFileExt.value = extOf(props.fileName ?? '')
   try {
     const info = await getPreviewUrl(fileId)
     url.value = info.url
-    fileExt.value = extOf(info.originalFileName)
+    fileExt.value = info.previewable ? (extOf(info.originalFileName) || sourceFileExt.value) : ''
   } catch (error) {
     // 不可预览的格式、无预览权限等都由服务端给出原因，这里原样展示
     errorMessage.value = error instanceof Error ? error.message : '获取预览链接失败'
@@ -93,6 +95,7 @@ function extOf(fileName: string): string {
 function reset(): void {
   url.value = ''
   fileExt.value = ''
+  sourceFileExt.value = ''
   errorMessage.value = ''
 }
 </script>

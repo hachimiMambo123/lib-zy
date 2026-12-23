@@ -81,6 +81,20 @@
             <version>${poi.version}</version>
         </dependency>
 
+        <!-- 中文姓名转登录账号拼音（用户导入默认账号） -->
+        <dependency>
+            <groupId>com.belerweb</groupId>
+            <artifactId>pinyin4j</artifactId>
+            <version>2.5.1</version>
+        </dependency>
+
+        <!-- PDF 文本抽取（审批辅助仅分析可提取文本的 PDF） -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+        </dependency>
+
         <!-- JWT -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

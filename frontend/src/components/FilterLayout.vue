@@ -222,7 +222,7 @@ function toggleMore(): void {
   padding: 0 5px;
   font-family: var(--font-mono);
   font-size: 9px;
-  color: #fdf8ef;
+  color: #ffffff;
   background: var(--accent-500);
   border-radius: 999px;
 }

@@ -60,6 +60,32 @@ app:
   minio:
     # 预签名链接有效期，按"短有效期"原则设置
     presign-expire-minutes: 30
+  office-preview:
+    executable: ${OFFICE_PREVIEW_EXECUTABLE:soffice}
+    timeout-seconds: ${OFFICE_PREVIEW_TIMEOUT_SECONDS:60}
+    max-input-mb: ${OFFICE_PREVIEW_MAX_INPUT_MB:100}
+    max-output-mb: ${OFFICE_PREVIEW_MAX_OUTPUT_MB:200}
+  ai-search:
+    enabled: ${AI_SEARCH_ENABLED:false}
+    embedding-endpoint: ${AI_SEARCH_EMBEDDING_ENDPOINT:}
+    embedding-api-key: ${AI_SEARCH_EMBEDDING_API_KEY:}
+    embedding-model: ${AI_SEARCH_EMBEDDING_MODEL:}
+    answer-endpoint: ${AI_SEARCH_ANSWER_ENDPOINT:}
+    answer-api-key: ${AI_SEARCH_ANSWER_API_KEY:}
+    answer-model: ${AI_SEARCH_ANSWER_MODEL:}
+    qdrant-endpoint: ${AI_SEARCH_QDRANT_ENDPOINT:http://127.0.0.1:6333}
+    qdrant-api-key: ${AI_SEARCH_QDRANT_API_KEY:}
+    collection: ${AI_SEARCH_COLLECTION:document_search}
+    dimensions: ${AI_SEARCH_DIMENSIONS:1536}
+    timeout-seconds: ${AI_SEARCH_TIMEOUT_SECONDS:30}
+  ai-review:
+    # 生产默认关闭；仅在本地使用演示/脱敏文档时，通过本机配置显式开启
+    enabled: ${AI_REVIEW_ENABLED:false}
+    endpoint: ${AI_REVIEW_ENDPOINT:}
+    api-key: ${AI_REVIEW_API_KEY:}
+    model: ${AI_REVIEW_MODEL:}
+    connect-timeout-seconds: ${AI_REVIEW_CONNECT_TIMEOUT_SECONDS:5}
+    read-timeout-seconds: ${AI_REVIEW_READ_TIMEOUT_SECONDS:60}
 
 logging:
   level:
