@@ -50,8 +50,8 @@ const query = reactive({
   deptId: null as number | null,
   status: null as number | null,
 })
-const deptOptions = ref<Array<{ id: number; deptName: string }>>([])
 const deptTree = ref<DeptNode[]>([])
+const deptTreeProps = { label: 'deptName', children: 'children' }
 const deptTreeRef = ref()
 const selectedDeptId = ref<number | null>(null)
 const userTableRef = ref()
@@ -61,7 +61,7 @@ const roleOptions = ref<RoleOption[]>([])
 /* ------------------------------- 列表 ------------------------------- */
 
 onMounted(async () => {
-  const tasks = [loadUsers(), loadDeptOptions()]
+  const tasks = [loadUsers(), loadDeptTree()]
   if (canManageUsers.value) {
     tasks.push(loadRoleOptions())
   }
@@ -105,21 +105,14 @@ function handleReset(): void {
 }
 
 /** 部门树同时供左侧导航与用户新增/编辑表单复用 */
-async function loadDeptOptions(): Promise<void> {
+async function loadDeptTree(): Promise<void> {
   try {
-    const tree = await getDeptTree()
-    deptTree.value = tree
-    const flat: Array<{ id: number; deptName: string }> = []
-    const walk = (nodes: DeptNode[]): void => {
-      for (const node of nodes) {
-        flat.push({ id: node.id, deptName: node.deptName })
-        if (node.children?.length) {
-          walk(node.children)
-        }
-      }
+    deptTree.value = await getDeptTree()
+    await nextTick()
+    deptTreeRef.value?.setCurrentKey(selectedDeptId.value, false)
+    if (deptKeyword.value) {
+      handleDeptSearch()
     }
-    walk(tree)
-    deptOptions.value = flat
   } catch {
     // 提示由 axios 拦截器统一处理
   }
@@ -258,7 +251,7 @@ async function handleSubmit(): Promise<void> {
       ElMessage.success('保存成功')
     }
     drawerVisible.value = false
-    await loadUsers()
+    await Promise.all([loadUsers(), loadDeptTree()])
   } catch {
     // 提示由 axios 拦截器统一处理
   } finally {
@@ -344,7 +337,7 @@ async function handleDelete(row: UserRow): Promise<void> {
   try {
     await deleteUser(row.id)
     ElMessage.success('删除成功')
-    await loadUsers()
+    await Promise.all([loadUsers(), loadDeptTree()])
   } catch {
     // 提示由 axios 拦截器统一处理
   }
@@ -370,7 +363,7 @@ async function handleImportFile(uploadFile: UploadFile): Promise<void> {
     importResult.value = await importUsers(file)
     importDialogVisible.value = true
     if (importResult.value.successCount > 0) {
-      await loadUsers()
+      await Promise.all([loadUsers(), loadDeptTree()])
     }
   } catch {
     // 提示由 axios 拦截器统一处理（文件格式不对、表格解析失败等）
@@ -395,7 +388,7 @@ function canDelete(row: UserRow): boolean {
       <template #header>
         <div class="tree-header">
           <span>部门树</span>
-          <el-button link aria-label="刷新部门树" @click="loadDeptOptions">刷新</el-button>
+          <el-button link aria-label="刷新部门树" @click="loadDeptTree">刷新</el-button>
         </div>
       </template>
       <el-input
@@ -545,9 +538,18 @@ function canDelete(row: UserRow): boolean {
           <el-input v-model="form.email" maxlength="128" />
         </el-form-item>
         <el-form-item label="部门">
-          <el-select v-model="form.deptId" placeholder="部门" clearable class="full-width">
-            <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.deptName" :value="dept.id" />
-          </el-select>
+          <el-tree-select
+            v-model="form.deptId"
+            :data="deptTree"
+            :props="deptTreeProps"
+            :value-on-clear="null"
+            node-key="id"
+            placeholder="部门"
+            clearable
+            check-strictly
+            default-expand-all
+            class="full-width"
+          />
         </el-form-item>
         <el-form-item label="岗位/职务">
           <el-input v-model="form.jobTitle" maxlength="64" />

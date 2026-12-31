@@ -123,10 +123,10 @@ const rules: FormRules = {
 
 /** 上级部门下拉：扁平展示全部部门（使用下拉选择） */
 const deptFlatOptions = computed(() => {
-  const flat: Array<{ id: number; label: string }> = []
+  const flat: Array<{ id: number; label: string; depth: number }> = []
   const walk = (nodes: DeptNode[], depth: number): void => {
     for (const node of nodes) {
-      flat.push({ id: node.id, label: `${'—'.repeat(depth)}${node.deptName}` })
+      flat.push({ id: node.id, label: node.deptName, depth })
       if (node.children?.length) {
         walk(node.children, depth + 1)
       }
@@ -347,7 +347,9 @@ async function handleDelete(): Promise<void> {
       <el-form ref="formRef" :model="form" :rules="rules" label-width="88px">
         <el-form-item label="上级部门">
           <el-select v-model="form.parentId" placeholder="顶级部门" clearable class="full-width">
-            <el-option v-for="item in deptFlatOptions" :key="item.id" :label="item.label" :value="item.id" />
+            <el-option v-for="item in deptFlatOptions" :key="item.id" :label="item.label" :value="item.id">
+              <span :style="{ marginInlineStart: `${item.depth * 1.25}em` }">{{ item.label }}</span>
+            </el-option>
           </el-select>
         </el-form-item>
         <el-form-item label="部门名称" prop="deptName">

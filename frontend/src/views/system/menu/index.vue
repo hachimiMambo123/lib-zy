@@ -61,6 +61,7 @@ const drawerVisible = ref(false)
 const drawerTitle = ref('新增菜单')
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
+const loadingEditId = ref<number | null>(null)
 const formRef = ref<FormInstance>()
 
 const form = reactive({
@@ -122,12 +123,14 @@ function openCreate(parentId: number | null, title: string): void {
 }
 
 async function openEdit(row: MenuNode): Promise<void> {
-  editingId.value = row.id
-  drawerTitle.value = '编辑菜单'
-  drawerVisible.value = true
-  formRef.value?.clearValidate()
+  if (loadingEditId.value !== null) {
+    return
+  }
+  loadingEditId.value = row.id
   try {
     const detail = await getMenu(row.id)
+    editingId.value = row.id
+    drawerTitle.value = '编辑菜单'
     form.parentId = detail.parentId === 0 ? null : detail.parentId
     form.menuName = detail.menuName
     form.menuType = detail.menuType
@@ -139,8 +142,12 @@ async function openEdit(row: MenuNode): Promise<void> {
     form.visible = detail.visible
     form.status = detail.status
     form.remark = detail.remark ?? ''
+    drawerVisible.value = true
+    formRef.value?.clearValidate()
   } catch {
-    drawerVisible.value = false
+    // 提示由 axios 拦截器统一处理
+  } finally {
+    loadingEditId.value = null
   }
 }
 
@@ -207,7 +214,12 @@ async function handleDelete(row: MenuNode): Promise<void> {
   <div class="page">
     <el-card shadow="never">
       <div class="toolbar">
-        <el-button v-permission="'system:menu:add'" type="primary" @click="openCreate(null, '新增菜单')">
+        <el-button
+          v-permission="'system:menu:add'"
+          type="primary"
+          :disabled="loadingEditId !== null"
+          @click="openCreate(null, '新增菜单')"
+        >
           新增菜单
         </el-button>
         <el-button @click="loadTree">刷新</el-button>
@@ -238,10 +250,25 @@ async function handleDelete(row: MenuNode): Promise<void> {
         </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button v-permission="'system:menu:add'" link type="primary" @click="openCreate(row.id, '新增子项')">
+            <el-button
+              v-permission="'system:menu:add'"
+              link
+              type="primary"
+              :disabled="loadingEditId !== null"
+              @click="openCreate(row.id, '新增子项')"
+            >
               新增子项
             </el-button>
-            <el-button v-permission="'system:menu:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button
+              v-permission="'system:menu:edit'"
+              link
+              type="primary"
+              :loading="loadingEditId === row.id"
+              :disabled="loadingEditId !== null && loadingEditId !== row.id"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
             <el-button v-permission="'system:menu:delete'" link type="danger" @click="handleDelete(row)">
               删除
             </el-button>
@@ -250,10 +277,17 @@ async function handleDelete(row: MenuNode): Promise<void> {
       </el-table>
     </el-card>
 
-    <el-drawer v-model="drawerVisible" :title="drawerTitle" size="520px">
+    <el-drawer id="menu-editor-drawer" v-model="drawerVisible" :title="drawerTitle" size="520px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="88px">
         <el-form-item label="上级菜单">
-          <el-select v-model="form.parentId" placeholder="顶级菜单" clearable filterable class="full-width">
+          <el-select
+            v-model="form.parentId"
+            append-to="#menu-editor-drawer"
+            placeholder="顶级菜单"
+            clearable
+            filterable
+            class="full-width"
+          >
             <el-option v-for="item in menuFlatOptions" :key="item.id" :label="item.label" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -261,7 +295,7 @@ async function handleDelete(row: MenuNode): Promise<void> {
           <el-input v-model="form.menuName" maxlength="128" />
         </el-form-item>
         <el-form-item label="菜单类型">
-          <el-select v-model="form.menuType" class="full-width">
+          <el-select v-model="form.menuType" append-to="#menu-editor-drawer" class="full-width">
             <el-option v-for="item in MENU_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
